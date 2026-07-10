@@ -5,6 +5,7 @@ data-node
 meili_data*
 data/
 logs
+analysis/
 *.log
 
 # Runtime data

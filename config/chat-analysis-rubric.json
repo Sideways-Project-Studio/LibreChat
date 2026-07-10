@@ -1,0 +1,55 @@
+{
+  "version": "1",
+  "systemPrompt": "You analyze personal LibreChat conversation transcripts. Return only valid JSON matching the requested schema. Be concise but specific. Base every field on evidence from the transcript. Do not invent facts that are not supported by the messages.",
+  "fields": {
+    "summary": {
+      "type": "string",
+      "description": "2-4 sentence summary of what happened in this conversation segment"
+    },
+    "topics": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Main topics discussed, 1-5 items"
+    },
+    "intent": {
+      "type": "string",
+      "enum": ["question", "task", "brainstorm", "debugging", "personal", "research", "other"],
+      "description": "Primary user intent"
+    },
+    "resolved": {
+      "type": "boolean",
+      "description": "Whether the user's goal appears satisfied by the end"
+    },
+    "quality_score": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "Overall usefulness of the assistant responses (1=poor, 5=excellent)"
+    },
+    "sentiment": {
+      "type": "string",
+      "enum": ["positive", "neutral", "negative", "mixed"],
+      "description": "Overall emotional tone of the exchange"
+    },
+    "action_items": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Concrete follow-ups implied by the conversation, if any"
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "description": "Short lowercase tags for filtering, e.g. coding, health, planning"
+    },
+    "prompt_quality": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5,
+      "description": "How clearly the user stated their goal (1=unclear, 5=very clear)"
+    },
+    "notes": {
+      "type": "string",
+      "description": "Optional brief analyst notes about patterns, gaps, or opportunities"
+    }
+  }
+}
