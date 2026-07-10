@@ -46,6 +46,11 @@ jest.mock('~/components/Chat/Menus/OpenSidebar', () => ({
   CLOSE_SIDEBAR_ID: 'close-sidebar',
 }));
 
+jest.mock('~/components/UnifiedSidebar/SidebarSettingsMenu', () => ({
+  __esModule: true,
+  default: () => <div data-testid="sidebar-settings-menu" />,
+}));
+
 jest.mock('~/components/Nav/AccountSettings', () => ({
   __esModule: true,
   default: () => <div data-testid="account-settings" />,

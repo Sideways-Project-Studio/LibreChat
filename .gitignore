@@ -181,3 +181,5 @@ hive-mind-prompt-*.txt
 CLAUDE.md
 .gsd
 codedb.snapshot
+z-jason-stuff/keys.env
+z-jason-stuff/openrouter.md

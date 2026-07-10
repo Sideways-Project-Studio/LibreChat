@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useRecoilValue } from 'recoil';
 import { MCPIcon, AttachmentIcon, OpenAIMinimalIcon } from '@librechat/client';
 import {
   Bot,
@@ -21,10 +22,10 @@ import type { TInterfaceConfig, TEndpointsConfig } from 'librechat-data-provider
 import type { NavLink } from '~/common';
 import {
   useAgentCapabilities,
-  useMCPServerManager,
   useGetAgentsConfig,
   useHasAccess,
 } from '~/hooks';
+import useMcpSidebarAvailable from '~/hooks/Nav/useMcpSidebarAvailable';
 import MCPBuilderPanel from '~/components/SidePanel/MCPBuilder/MCPBuilderPanel';
 import AgentPanelSwitch from '~/components/SidePanel/Agents/AgentPanelSwitch';
 import BookmarkPanel from '~/components/SidePanel/Bookmarks/BookmarkPanel';
@@ -34,6 +35,7 @@ import { MemoryPanel } from '~/components/SidePanel/Memories';
 import FilesPanel from '~/components/SidePanel/Files/Panel';
 import { PromptsAccordion } from '~/components/Prompts';
 import { SkillsAccordion } from '~/components/Skills';
+import store from '~/store';
 
 export default function useSideNavLinks({
   hidePanel,
@@ -80,15 +82,8 @@ export default function useSideNavLinks({
     permissionType: PermissionTypes.AGENTS,
     permission: Permissions.CREATE,
   });
-  const hasAccessToUseMCPSettings = useHasAccess({
-    permissionType: PermissionTypes.MCP_SERVERS,
-    permission: Permissions.USE,
-  });
-  const hasAccessToCreateMCP = useHasAccess({
-    permissionType: PermissionTypes.MCP_SERVERS,
-    permission: Permissions.CREATE,
-  });
-  const { availableMCPServers } = useMCPServerManager();
+  const mcpSidebarAvailable = useMcpSidebarAvailable();
+  const hideMcpSidebarMenu = useRecoilValue(store.hideMcpSidebarMenu);
 
   const { agentsConfig } = useGetAgentsConfig({ endpointsConfig });
   const { skillsEnabled } = useAgentCapabilities(agentsConfig?.capabilities);
@@ -193,10 +188,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (
-      (hasAccessToUseMCPSettings && availableMCPServers && availableMCPServers.length > 0) ||
-      hasAccessToCreateMCP
-    ) {
+    if (mcpSidebarAvailable && !hideMcpSidebarMenu) {
       links.push({
         title: 'com_nav_setting_mcp',
         label: '',
@@ -231,9 +223,8 @@ export default function useSideNavLinks({
     interfaceConfig.parameters,
     endpointType,
     hasAccessToBookmarks,
-    availableMCPServers,
-    hasAccessToUseMCPSettings,
-    hasAccessToCreateMCP,
+    mcpSidebarAvailable,
+    hideMcpSidebarMenu,
     includeHidePanel,
     hidePanel,
   ]);

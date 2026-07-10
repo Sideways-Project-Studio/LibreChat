@@ -74,6 +74,9 @@ const localStorageAtoms = {
 
   // Account settings
   UsernameDisplay: atomWithLocalStorage('UsernameDisplay', true),
+
+  // Sidebar settings
+  hideMcpSidebarMenu: atomWithLocalStorage('hideMcpSidebarMenu', false),
 };
 
 export default { ...staticAtoms, ...localStorageAtoms };
