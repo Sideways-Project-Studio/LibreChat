@@ -2,6 +2,7 @@ import { atom } from 'recoil';
 import { SettingsViews, LocalStorageKeys } from 'librechat-data-provider';
 import { atomWithLocalStorage } from '~/store/utils';
 import type { TOptionSettings } from '~/common';
+import type { SidebarHiddenMenus } from '~/hooks/Nav/sidebarMenus';
 
 // Static atoms without localStorage
 const staticAtoms = {
@@ -76,7 +77,7 @@ const localStorageAtoms = {
   UsernameDisplay: atomWithLocalStorage('UsernameDisplay', true),
 
   // Sidebar settings
-  hideMcpSidebarMenu: atomWithLocalStorage('hideMcpSidebarMenu', false),
+  sidebarHiddenMenus: atomWithLocalStorage<SidebarHiddenMenus>('sidebarHiddenMenus', {}),
 };
 
 export default { ...staticAtoms, ...localStorageAtoms };

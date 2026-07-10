@@ -1,28 +1,14 @@
-import { memo, useCallback } from 'react';
+import { memo } from 'react';
 import * as Menu from '@ariakit/react/menu';
 import { Settings2 } from 'lucide-react';
-import { useRecoilState } from 'recoil';
 import { Switch, TooltipAnchor } from '@librechat/client';
 import { useLocalize } from '~/hooks';
-import useMcpSidebarAvailable from '~/hooks/Nav/useMcpSidebarAvailable';
-import { useActivePanel, DEFAULT_PANEL } from '~/Providers';
-import store from '~/store';
+import useSidebarMenuToggles from '~/hooks/Nav/useSidebarMenuToggles';
+import { isSidebarMenuHidden } from '~/hooks/Nav/sidebarMenus';
 
 function SidebarSettingsMenu() {
   const localize = useLocalize();
-  const mcpSidebarAvailable = useMcpSidebarAvailable();
-  const [hideMcpMenu, setHideMcpMenu] = useRecoilState(store.hideMcpSidebarMenu);
-  const { active, setActive } = useActivePanel();
-
-  const handleHideMcpChange = useCallback(
-    (checked: boolean) => {
-      setHideMcpMenu(checked);
-      if (checked && active === 'mcp-builder') {
-        setActive(DEFAULT_PANEL);
-      }
-    },
-    [active, setActive, setHideMcpMenu],
-  );
+  const { availableToggles, hiddenMenus, handleToggleChange } = useSidebarMenuToggles();
 
   return (
     <Menu.MenuProvider placement="right-end">
@@ -44,17 +30,27 @@ function SidebarSettingsMenu() {
         className="account-settings-popover popover-ui popover-from-left z-[125] w-[244px] rounded-lg"
         style={{ transformOrigin: 'left bottom', translate: '4px 0' }}
       >
-        {mcpSidebarAvailable ? (
-          <div className="flex items-center justify-between gap-3 px-3 py-2">
-            <span id="sidebar-hide-mcp-label" className="text-sm">
-              {localize('com_nav_sidebar_hide_mcp')}
-            </span>
-            <Switch
-              checked={hideMcpMenu}
-              onCheckedChange={handleHideMcpChange}
-              aria-labelledby="sidebar-hide-mcp-label"
-              data-testid="sidebar-hide-mcp-toggle"
-            />
+        {availableToggles.length > 0 ? (
+          <div className="max-h-[60vh] overflow-y-auto py-1">
+            {availableToggles.map((toggle) => {
+              const labelId = `sidebar-hide-${toggle.id}-label`;
+              return (
+                <div
+                  key={toggle.id}
+                  className="flex items-center justify-between gap-3 px-3 py-2"
+                >
+                  <span id={labelId} className="text-sm">
+                    {localize(toggle.labelKey)}
+                  </span>
+                  <Switch
+                    checked={isSidebarMenuHidden(hiddenMenus, toggle.id)}
+                    onCheckedChange={(checked) => handleToggleChange(toggle.id, checked)}
+                    aria-labelledby={labelId}
+                    data-testid={`sidebar-hide-${toggle.id}-toggle`}
+                  />
+                </div>
+              );
+            })}
           </div>
         ) : (
           <div className="px-3 py-2 text-sm text-text-secondary">

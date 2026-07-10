@@ -26,6 +26,7 @@ import {
   useHasAccess,
 } from '~/hooks';
 import useMcpSidebarAvailable from '~/hooks/Nav/useMcpSidebarAvailable';
+import { isSidebarMenuHidden, SIDEBAR_MENU_IDS } from '~/hooks/Nav/sidebarMenus';
 import MCPBuilderPanel from '~/components/SidePanel/MCPBuilder/MCPBuilderPanel';
 import AgentPanelSwitch from '~/components/SidePanel/Agents/AgentPanelSwitch';
 import BookmarkPanel from '~/components/SidePanel/Bookmarks/BookmarkPanel';
@@ -83,7 +84,7 @@ export default function useSideNavLinks({
     permission: Permissions.CREATE,
   });
   const mcpSidebarAvailable = useMcpSidebarAvailable();
-  const hideMcpSidebarMenu = useRecoilValue(store.hideMcpSidebarMenu);
+  const hiddenMenus = useRecoilValue(store.sidebarHiddenMenus);
 
   const { agentsConfig } = useGetAgentsConfig({ endpointsConfig });
   const { skillsEnabled } = useAgentCapabilities(agentsConfig?.capabilities);
@@ -95,7 +96,8 @@ export default function useSideNavLinks({
       endpointsConfig?.[EModelEndpoint.agents] &&
       hasAccessToAgents &&
       hasAccessToCreateAgents &&
-      endpointsConfig[EModelEndpoint.agents].disableBuilder !== true
+      endpointsConfig[EModelEndpoint.agents].disableBuilder !== true &&
+      !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.agentBuilder)
     ) {
       links.push({
         title: 'com_sidepanel_agent_builder',
@@ -125,7 +127,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (hasAccessToSkills && skillsEnabled) {
+    if (hasAccessToSkills && skillsEnabled && !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.skills)) {
       links.push({
         title: 'com_ui_skills',
         label: '',
@@ -135,7 +137,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (hasAccessToPrompts) {
+    if (hasAccessToPrompts && !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.prompts)) {
       links.push({
         title: 'com_ui_prompts',
         label: '',
@@ -145,7 +147,11 @@ export default function useSideNavLinks({
       });
     }
 
-    if (hasAccessToMemories && hasAccessToReadMemories) {
+    if (
+      hasAccessToMemories &&
+      hasAccessToReadMemories &&
+      !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.memories)
+    ) {
       links.push({
         title: 'com_ui_memories',
         label: '',
@@ -155,7 +161,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (hasAccessToBookmarks) {
+    if (hasAccessToBookmarks && !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.bookmarks)) {
       links.push({
         title: 'com_sidepanel_conversation_tags',
         label: '',
@@ -165,19 +171,22 @@ export default function useSideNavLinks({
       });
     }
 
-    links.push({
-      title: 'com_sidepanel_attach_files',
-      label: '',
-      icon: AttachmentIcon,
-      id: 'files',
-      Component: FilesPanel,
-    });
+    if (!isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.files)) {
+      links.push({
+        title: 'com_sidepanel_attach_files',
+        label: '',
+        icon: AttachmentIcon,
+        id: 'files',
+        Component: FilesPanel,
+      });
+    }
 
     if (
       interfaceConfig.parameters === true &&
       isParamEndpoint(endpoint ?? '', endpointType ?? '') === true &&
       !isAgentsEndpoint(endpoint) &&
-      keyProvided
+      keyProvided &&
+      !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.parameters)
     ) {
       links.push({
         title: 'com_sidepanel_parameters',
@@ -188,7 +197,10 @@ export default function useSideNavLinks({
       });
     }
 
-    if (mcpSidebarAvailable && !hideMcpSidebarMenu) {
+    if (
+      mcpSidebarAvailable &&
+      !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.mcp)
+    ) {
       links.push({
         title: 'com_nav_setting_mcp',
         label: '',
@@ -223,8 +235,8 @@ export default function useSideNavLinks({
     interfaceConfig.parameters,
     endpointType,
     hasAccessToBookmarks,
+    hiddenMenus,
     mcpSidebarAvailable,
-    hideMcpSidebarMenu,
     includeHidePanel,
     hidePanel,
   ]);
