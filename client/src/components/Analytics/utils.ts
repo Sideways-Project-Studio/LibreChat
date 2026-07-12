@@ -87,8 +87,8 @@ export function feelingHeightPercent(value: number): number {
   return ((value + 2) / 4) * 100;
 }
 
-export function stripAnsi(value: string): string {
-  return value.replace(/\u001b\[[0-9;]*m/g, '');
+export function stripAnsi(value: string | null | undefined): string {
+  return (value ?? '').replace(/\u001b\[[0-9;]*m/g, '');
 }
 
 export function parseQuestLogSummary(logs: string): {

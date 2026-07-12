@@ -28,7 +28,7 @@ export type ChatsByDayExport = {
 
 export type ConversationAnalysis = {
   summary: string;
-  feeling?: FeelingScore;
+  feeling?: FeelingScore | null;
   topics?: string[];
   intent?: string;
   resolved?: boolean;
@@ -72,7 +72,7 @@ export type AnalyzedConversation = {
 
 export type DaySummary = {
   summary?: string;
-  feeling?: FeelingScore;
+  feeling?: FeelingScore | null;
   themes?: string[];
   dominant_intent?: string;
   highlights?: string[];
@@ -98,7 +98,7 @@ export type MetaSummary = {
   thisRun: UsageTotals | null;
   summary: {
     overview?: string;
-    feeling?: FeelingScore;
+    feeling?: FeelingScore | null;
     themes?: string[];
     dominant_intents?: string[];
     highlights?: string[];

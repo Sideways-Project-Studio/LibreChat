@@ -17,8 +17,9 @@ export default function DayPanel({
   getMessages,
   messagesLoading = false,
 }: DayPanelProps) {
-  const analyzedConversations = day.conversations.filter((conversation) => conversation.analysis);
-  const unanalyzedCount = day.conversations.length - analyzedConversations.length;
+  const conversations = Array.isArray(day.conversations) ? day.conversations : [];
+  const analyzedConversations = conversations.filter((conversation) => conversation.analysis);
+  const unanalyzedCount = conversations.length - analyzedConversations.length;
 
   return (
     <section className="space-y-4">
@@ -74,7 +75,7 @@ export default function DayPanel({
       </div>
 
       <div className="space-y-3">
-        {day.conversations.map((conversation) => (
+        {conversations.map((conversation) => (
           <ConversationRow
             key={`${day.date}-${conversation.conversationId}`}
             conversation={conversation}

@@ -37,6 +37,9 @@ export function useAnalysisData({
 
     try {
       const payload = await request.get<ChatAnalysisExport>(dataUrl);
+      if (!payload || !Array.isArray(payload.days)) {
+        throw new Error('Analysis data is missing a days array');
+      }
       setData(payload);
       setSourceLabel(dataUrl);
     } catch (loadError) {

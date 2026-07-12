@@ -260,7 +260,7 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
             </p>
           )}
           <div className="mb-3 flex flex-wrap gap-2">
-            {activeQuest.steps.map((step) => (
+            {(activeQuest.steps ?? []).map((step) => (
               <span
                 key={step.name}
                 className="rounded-full bg-surface-tertiary px-2.5 py-1 text-xs text-text-secondary"
@@ -284,11 +284,11 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
             <DashboardSpinner />
             Loading quest history...
           </div>
-        ) : quests.length === 0 ? (
+        ) : (quests ?? []).length === 0 ? (
           <p className="text-sm text-text-secondary">No quests yet. Run a quest to get started.</p>
         ) : (
           <div className="space-y-2">
-            {quests.slice(0, 8).map((quest) => (
+            {(quests ?? []).slice(0, 8).map((quest) => (
               <div
                 key={quest.id}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border-medium bg-surface-primary px-3 py-2 text-sm"

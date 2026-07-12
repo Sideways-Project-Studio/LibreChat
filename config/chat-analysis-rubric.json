@@ -1,15 +1,15 @@
 {
-  "version": "2",
-  "systemPrompt": "You analyze personal LibreChat conversation transcripts. Return only valid JSON matching the requested schema. Be concise but specific. Base every field on evidence from the transcript. Do not invent facts that are not supported by the messages.",
+  "version": "4",
+  "systemPrompt": "You analyze personal LibreChat conversation transcripts. Return only valid JSON matching the requested schema. Be concise but specific. Base every field on evidence from the transcript. Do not invent facts that are not supported by the messages. For feeling: score the user's emotional affect only, not whether the assistant answered well. For strictly factual, informational, how-to, or task chats with no clear user emotion, set feeling to null (omit mood entirely). Do not invent a mood score for neutral Q&A.",
   "fields": {
     "summary": {
       "type": "string",
       "description": "2-4 sentence summary of what happened in this conversation segment"
     },
     "feeling": {
-      "type": "integer",
-      "enum": [-2, -1, 0, 1, 2],
-      "description": "High-level mood score for this segment, based mainly on the user's emotional tone. -2=very low (distressed, hopeless, overwhelmed), -1=low (sad, frustrated, anxious), 0=neutral (informational, flat, mixed), +1=good (calm, engaged, satisfied), +2=very good (hopeful, excited, relieved, uplifted)"
+      "type": ["integer", "null"],
+      "enum": [-2, -1, 0, 1, 2, null],
+      "description": "User emotional affect only, or null to skip mood. Use null for strictly factual questions, research lookups, how-to/task chats, and any exchange where the user shows no clear emotion. Use 0 only when there is mild affect that is truly neutral (not when the chat is just informational). Use -2 only for clear distress/hopelessness/overwhelm in the user's messages; -1 for clear sadness/frustration/anxiety; +1 only when the user themselves expresses calm satisfaction, warmth, or positive engagement; +2 only when the user expresses strong hope, excitement, relief, or uplift. Never raise feeling because the answer was useful."
     },
     "topics": {
       "type": "array",
@@ -44,7 +44,7 @@
     "tags": {
       "type": "array",
       "items": { "type": "string" },
-      "description": "Short lowercase tags for filtering, e.g. coding, health, planning"
+      "description": "Short lowercase tags for filtering, e.g. coding, health, planning. Include tag factual when feeling is null due to informational content."
     },
     "prompt_quality": {
       "type": "integer",

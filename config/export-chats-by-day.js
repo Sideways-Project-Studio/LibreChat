@@ -79,6 +79,18 @@ Examples:
 `);
 }
 
+function canUseDockerCli() {
+  try {
+    const result = spawnSync('docker', ['version'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    return result.status === 0;
+  } catch {
+    return false;
+  }
+}
+
 function fetchFromDocker(container, database) {
   if (!isDockerRunning()) {
     throw new Error('Docker is not running. Start Docker Desktop and your LibreChat stack first.');
@@ -122,6 +134,108 @@ function fetchFromDocker(container, database) {
   }
 
   return JSON.parse(payload);
+}
+
+async function fetchFromMongoUri(mongoUri, database) {
+  const { MongoClient } = require('mongodb');
+  const client = new MongoClient(mongoUri);
+
+  await client.connect();
+  try {
+    const db = client.db(database);
+    const [conversations, messages] = await Promise.all([
+      db
+        .collection('conversations')
+        .find(
+          { isTemporary: { $ne: true } },
+          {
+            projection: {
+              conversationId: 1,
+              title: 1,
+              user: 1,
+              createdAt: 1,
+              updatedAt: 1,
+            },
+          },
+        )
+        .toArray(),
+      db
+        .collection('messages')
+        .find(
+          { isTemporary: { $ne: true } },
+          {
+            projection: {
+              messageId: 1,
+              conversationId: 1,
+              sender: 1,
+              text: 1,
+              content: 1,
+              isCreatedByUser: 1,
+              createdAt: 1,
+              model: 1,
+              endpoint: 1,
+              user: 1,
+            },
+          },
+        )
+        .sort({ createdAt: 1 })
+        .toArray(),
+    ]);
+
+    return { conversations, messages };
+  } finally {
+    await client.close();
+  }
+}
+
+async function fetchChatData(options) {
+  const mongoUri = process.env.MONGO_URI;
+  if (mongoUri) {
+    console.cyan('Source: MONGO_URI');
+    return fetchFromMongoUri(mongoUri, options.database);
+  }
+
+  if (canUseDockerCli()) {
+    console.cyan(`Source: docker container ${options.container}`);
+    return fetchFromDocker(options.container, options.database);
+  }
+
+  throw new Error(
+    'No MongoDB source available. Set MONGO_URI or run with Docker CLI access to chat-mongodb.',
+  );
+}
+
+function mergeExportPayload(existingPayload, nextPayload) {
+  if (!existingPayload?.days?.length) {
+    return nextPayload;
+  }
+
+  const dayMap = new Map(existingPayload.days.map((day) => [day.date, day]));
+  for (const day of nextPayload.days) {
+    dayMap.set(day.date, day);
+  }
+
+  const days = [...dayMap.values()].sort((left, right) => right.date.localeCompare(left.date));
+  const uniqueConversationIds = new Set();
+  let messageCount = 0;
+
+  for (const day of days) {
+    messageCount += day.messageCount;
+    for (const conversation of day.conversations) {
+      uniqueConversationIds.add(conversation.conversationId);
+    }
+  }
+
+  return {
+    exportedAt: nextPayload.exportedAt,
+    timezone: nextPayload.timezone,
+    stats: {
+      days: days.length,
+      conversations: uniqueConversationIds.size,
+      messages: messageCount,
+    },
+    days,
+  };
 }
 
 function toLocalDateString(value, timeZone) {
@@ -316,13 +430,28 @@ function writeMarkdown(outputPath, payload) {
   console.purple('-----------------------------');
   console.purple('Export chats by day');
   console.purple('-----------------------------');
-  console.cyan(`Container: ${options.container}`);
   console.cyan(`Database: ${options.database}`);
   console.cyan(`Timezone: ${options.timezone}`);
+  if (options.from || options.to) {
+    console.cyan(`Date range: ${options.from || '...'} → ${options.to || '...'}`);
+  }
+  if (options.user) {
+    console.cyan(`User filter: ${options.user}`);
+  }
 
-  const raw = fetchFromDocker(options.container, options.database);
-  const payload = groupByDayAndConversation(raw, options);
+  const raw = await fetchChatData(options);
+  let payload = groupByDayAndConversation(raw, options);
   const outputPath = path.resolve(options.output);
+
+  if ((options.from || options.to) && fs.existsSync(outputPath)) {
+    try {
+      const existingPayload = JSON.parse(fs.readFileSync(outputPath, 'utf8'));
+      payload = mergeExportPayload(existingPayload, payload);
+      console.cyan('Merged date-filtered export into existing chats-by-day.json');
+    } catch {
+      console.yellow('Could not merge existing export; writing filtered export only');
+    }
+  }
 
   writeJson(outputPath, payload);
 

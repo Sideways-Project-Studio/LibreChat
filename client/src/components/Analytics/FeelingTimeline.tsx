@@ -13,7 +13,7 @@ export default function FeelingTimeline({
   selectedDate,
   onSelectDate,
 }: FeelingTimelineProps) {
-  const chartDays = [...days]
+  const chartDays = [...(days ?? [])]
     .filter((day) => day.feelingStats || day.daySummary?.feeling != null)
     .sort((left, right) => left.date.localeCompare(right.date));
 

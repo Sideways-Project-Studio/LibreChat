@@ -181,7 +181,7 @@ ${JSON.stringify(summaries, null, 2)}
 Return JSON with:
 {
   "summary": "string - 3-5 sentence overview of the day's chats",
-  "feeling": "integer -2|-1|0|1|2 holistic mood score for the whole day",
+  "feeling": "integer -2|-1|0|1|2 or null - holistic mood for the day based only on conversations that have a non-null feeling; ignore factual/null-feeling chats; use null if every conversation skipped mood",
   "themes": ["string"],
   "dominant_intent": "question|task|brainstorm|debugging|personal|research|other",
   "highlights": ["string"],
@@ -218,7 +218,7 @@ function indexExistingSegments(existingOutput, rubricVersion) {
 
   for (const day of existingOutput.days) {
     for (const conversation of day.conversations || []) {
-      if (conversation.analysis && !conversation.error && conversation.analysis.feeling != null) {
+      if (conversation.analysis && !conversation.error) {
         completed.add(segmentKey(day.date, conversation.conversationId));
       }
     }
@@ -318,46 +318,95 @@ async function callOpenRouter({ apiKey, model, systemPrompt, userPrompt }) {
   };
 }
 
+function createEmptyConversationEntry(conversation) {
+  return {
+    conversationId: conversation.conversationId,
+    title: conversation.title,
+    messageCount: conversation.messageCount,
+    firstMessageAt: conversation.firstMessageAt,
+    lastMessageAt: conversation.lastMessageAt,
+    analysis: null,
+    error: null,
+    usage: null,
+  };
+}
+
+function createEmptyDayEntry(day) {
+  return {
+    date: day.date,
+    conversationCount: day.conversationCount,
+    messageCount: day.messageCount,
+    conversations: day.conversations.map(createEmptyConversationEntry),
+    daySummary: null,
+    daySummaryError: null,
+    daySummaryUsage: null,
+    feelingStats: null,
+  };
+}
+
 function ensureOutputShape(existingOutput, exportPayload, rubric, model) {
-  if (existingOutput?.days) {
-    return existingOutput;
+  if (!existingOutput?.days) {
+    return {
+      analyzedAt: null,
+      model,
+      rubricVersion: rubric.version || '1',
+      sourceExport: {
+        exportedAt: exportPayload.exportedAt,
+        timezone: exportPayload.timezone,
+      },
+      stats: {
+        conversationSegments: 0,
+        analyzedSegments: 0,
+        failedSegments: 0,
+        daySummaries: 0,
+      },
+      metaSummary: null,
+      feelingStats: null,
+      days: exportPayload.days.map(createEmptyDayEntry),
+    };
   }
 
-  return {
-    analyzedAt: null,
-    model,
-    rubricVersion: rubric.version || '1',
-    sourceExport: {
-      exportedAt: exportPayload.exportedAt,
-      timezone: exportPayload.timezone,
-    },
-    stats: {
-      conversationSegments: 0,
-      analyzedSegments: 0,
-      failedSegments: 0,
-      daySummaries: 0,
-    },
-    metaSummary: null,
-    days: exportPayload.days.map((day) => ({
-      date: day.date,
-      conversationCount: day.conversationCount,
-      messageCount: day.messageCount,
-      conversations: day.conversations.map((conversation) => ({
-        conversationId: conversation.conversationId,
-        title: conversation.title,
-        messageCount: conversation.messageCount,
-        firstMessageAt: conversation.firstMessageAt,
-        lastMessageAt: conversation.lastMessageAt,
-        analysis: null,
-        error: null,
-        usage: null,
-      })),
-      daySummary: null,
-      daySummaryError: null,
-      daySummaryUsage: null,
-      feelingStats: null,
-    })),
+  const dayByDate = new Map(existingOutput.days.map((day) => [day.date, day]));
+
+  for (const day of exportPayload.days) {
+    let dayEntry = dayByDate.get(day.date);
+    if (!dayEntry) {
+      dayEntry = createEmptyDayEntry(day);
+      existingOutput.days.push(dayEntry);
+      dayByDate.set(day.date, dayEntry);
+      continue;
+    }
+
+    dayEntry.conversationCount = day.conversationCount;
+    dayEntry.messageCount = day.messageCount;
+
+    const conversationById = new Map(
+      dayEntry.conversations.map((conversation) => [conversation.conversationId, conversation]),
+    );
+
+    for (const conversation of day.conversations) {
+      const existingConversation = conversationById.get(conversation.conversationId);
+      if (!existingConversation) {
+        dayEntry.conversations.push(createEmptyConversationEntry(conversation));
+        continue;
+      }
+
+      existingConversation.title = conversation.title;
+      existingConversation.messageCount = conversation.messageCount;
+      existingConversation.firstMessageAt = conversation.firstMessageAt;
+      existingConversation.lastMessageAt = conversation.lastMessageAt;
+    }
+  }
+
+  existingOutput.days.sort((left, right) => right.date.localeCompare(left.date));
+  existingOutput.model = model;
+  existingOutput.rubricVersion = rubric.version || existingOutput.rubricVersion || '1';
+  existingOutput.sourceExport = {
+    exportedAt: exportPayload.exportedAt,
+    timezone: exportPayload.timezone,
   };
+
+  return existingOutput;
 }
 
 function writeOutput(outputPath, payload) {
@@ -386,7 +435,7 @@ ${JSON.stringify(daySummaries, null, 2)}
 Return JSON with:
 {
   "overview": "string - 4-6 sentence overview of the whole period",
-  "feeling": "integer -2|-1|0|1|2 holistic mood score for the whole period",
+  "feeling": "integer -2|-1|0|1|2 or null - holistic mood for the period based only on days/conversations with non-null feeling; use null if no mood data",
   "themes": ["string"],
   "dominant_intents": ["string"],
   "highlights": ["string"],

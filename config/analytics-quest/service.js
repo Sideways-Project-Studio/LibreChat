@@ -121,27 +121,31 @@ function createAnalyticsQuestService(repoRoot) {
     saveQuestRecord(quest);
 
     try {
-      if (quest.type === 'export' || (quest.type === 'full' && !quest.date)) {
+      const needsExport = quest.type === 'export' || quest.type === 'analyze' || quest.type === 'full';
+      const needsAnalyze = quest.type === 'analyze' || quest.type === 'full';
+
+      if (needsExport) {
+        let exportStep = quest.steps.find((item) => item.name === 'export');
+        if (!exportStep) {
+          exportStep = { name: 'export', status: 'queued' };
+          quest.steps.unshift(exportStep);
+          saveQuestRecord(quest);
+        }
+
         const exportArgs = ['--markdown'];
         if (quest.timezone) {
           exportArgs.push('--timezone', quest.timezone);
         }
-        if (quest.type === 'export' && quest.date) {
+        if (quest.date) {
           exportArgs.push('--from', quest.date, '--to', quest.date);
         }
-        await runStep(quest, 'export', exportScript, exportArgs);
-      } else if (quest.type === 'full' && quest.date) {
-        const exportStep = quest.steps.find((item) => item.name === 'export');
-        if (exportStep) {
-          exportStep.status = 'skipped';
-          exportStep.completedAt = new Date().toISOString();
-          exportStep.durationMs = 0;
-          appendLog(quest, `Skipped export — analyzing only ${quest.date}\n`);
-          saveQuestRecord(quest);
+        if (quest.user) {
+          exportArgs.push('--user', quest.user);
         }
+        await runStep(quest, 'export', exportScript, exportArgs);
       }
 
-      if (quest.type === 'analyze' || quest.type === 'full') {
+      if (needsAnalyze) {
         const analyzeArgs = [];
         if (quest.model) {
           analyzeArgs.push('--model', quest.model);
@@ -194,12 +198,12 @@ function createAnalyticsQuestService(repoRoot) {
       timezone: payload?.timezone || process.env.TZ || 'Australia/Sydney',
       date: questDate,
       steps:
-        type === 'full'
-          ? [
+        type === 'export'
+          ? [{ name: 'export', status: 'queued' }]
+          : [
               { name: 'export', status: 'queued' },
               { name: 'analyze', status: 'queued' },
-            ]
-          : [{ name: type, status: 'queued' }],
+            ],
       outputs: null,
       logs: '',
       error: null,

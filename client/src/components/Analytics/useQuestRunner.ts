@@ -33,14 +33,15 @@ export function useQuestRunner({
     setError(null);
     try {
       const payload = await request.get<QuestListResponse>(apiBase);
-      setQuests(payload.quests);
+      const nextQuests = Array.isArray(payload?.quests) ? payload.quests : [];
+      setQuests(nextQuests);
 
       const previousActiveId = previousActiveIdRef.current;
-      const nextActive = payload.active;
+      const nextActive = payload?.active ?? null;
       setActiveQuest(nextActive);
 
       if (previousActiveId && !nextActive) {
-        const finishedQuest = payload.quests.find((quest) => quest.id === previousActiveId);
+        const finishedQuest = nextQuests.find((quest) => quest.id === previousActiveId);
         if (finishedQuest?.status === 'completed') {
           onQuestComplete?.(finishedQuest);
         }

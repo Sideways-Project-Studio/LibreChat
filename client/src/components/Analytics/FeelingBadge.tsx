@@ -16,7 +16,7 @@ export default function FeelingBadge({ value, className }: FeelingBadgeProps) {
           className,
         )}
       >
-        —
+        n/a
       </span>
     );
   }

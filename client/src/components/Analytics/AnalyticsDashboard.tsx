@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type ChangeEvent } from 'react';
 import { BarChart3, RefreshCw, Upload } from 'lucide-react';
 import DayPanel from './DayPanel';
 import FeelingTimeline from './FeelingTimeline';
+import FeelingLineChart from './FeelingLineChart';
 import StatCard from './StatCard';
 import FeelingBadge from './FeelingBadge';
 import QuestPanel, { type QuestPanelHandle } from './QuestPanel';
@@ -43,7 +44,10 @@ export default function AnalyticsDashboard({
   } = useChatExport(exportDataUrl);
 
   const sortedDays = useMemo(
-    () => (data ? [...data.days].sort((left, right) => right.date.localeCompare(left.date)) : []),
+    () =>
+      data?.days
+        ? [...data.days].sort((left, right) => right.date.localeCompare(left.date))
+        : [],
     [data],
   );
 
@@ -156,8 +160,8 @@ export default function AnalyticsDashboard({
             <section className="grid gap-3 sm:grid-cols-2">
               <StatCard
                 label="Analyzed segments"
-                value={`${data.stats.analyzedSegments}/${data.stats.conversationSegments}`}
-                hint={`${data.stats.daySummaries} day summaries`}
+                value={`${data.stats?.analyzedSegments ?? 0}/${data.stats?.conversationSegments ?? 0}`}
+                hint={`${data.stats?.daySummaries ?? 0} day summaries`}
               />
               <StatCard
                 label="Overall mood"
@@ -195,6 +199,8 @@ export default function AnalyticsDashboard({
                 ) : null}
               </section>
             ) : null}
+
+            <FeelingLineChart days={sortedDays} onSelectDate={setSelectedDate} />
 
             <FeelingTimeline
               days={sortedDays}
