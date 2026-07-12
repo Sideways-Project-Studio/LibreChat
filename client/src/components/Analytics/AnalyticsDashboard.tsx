@@ -64,7 +64,7 @@ export default function AnalyticsDashboard({
     <main
       className={
         standalone
-          ? 'min-h-screen bg-surface-primary text-text-primary'
+          ? 'min-h-full bg-surface-primary text-text-primary'
           : 'bg-transparent text-text-primary'
       }
     >
