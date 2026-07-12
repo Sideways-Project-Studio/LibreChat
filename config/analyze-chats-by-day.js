@@ -167,6 +167,7 @@ function buildDaySummaryPrompt(day, conversationAnalyses) {
     conversationId: item.conversationId,
     title: item.title,
     summary: item.analysis?.summary || '',
+    feeling: item.analysis?.feeling ?? null,
     topics: item.analysis?.topics || [],
     tags: item.analysis?.tags || [],
     intent: item.analysis?.intent || null,
@@ -180,6 +181,7 @@ ${JSON.stringify(summaries, null, 2)}
 Return JSON with:
 {
   "summary": "string - 3-5 sentence overview of the day's chats",
+  "feeling": "integer -2|-1|0|1|2 holistic mood score for the whole day",
   "themes": ["string"],
   "dominant_intent": "question|task|brainstorm|debugging|personal|research|other",
   "highlights": ["string"],
@@ -204,21 +206,75 @@ function loadExistingOutput(outputPath, resume) {
   }
 }
 
-function indexExistingSegments(existingOutput) {
+function indexExistingSegments(existingOutput, rubricVersion) {
   const completed = new Set();
   if (!existingOutput?.days) {
     return completed;
   }
 
+  if (existingOutput.rubricVersion && existingOutput.rubricVersion !== rubricVersion) {
+    return completed;
+  }
+
   for (const day of existingOutput.days) {
     for (const conversation of day.conversations || []) {
-      if (conversation.analysis && !conversation.error) {
+      if (conversation.analysis && !conversation.error && conversation.analysis.feeling != null) {
         completed.add(segmentKey(day.date, conversation.conversationId));
       }
     }
   }
 
   return completed;
+}
+
+function clearStaleSummaries(output) {
+  for (const day of output.days) {
+    day.daySummary = null;
+    day.daySummaryError = null;
+    day.daySummaryUsage = null;
+    day.feelingStats = null;
+  }
+
+  if (output.metaSummary) {
+    output.metaSummary.summary = null;
+    output.metaSummary.error = null;
+    output.metaSummary.usageDetails = null;
+  }
+
+  output.feelingStats = null;
+}
+
+function collectFeelings(entries) {
+  return entries.filter((value) => typeof value === 'number' && Number.isFinite(value));
+}
+
+function computeFeelingStats(feelings) {
+  if (feelings.length === 0) {
+    return null;
+  }
+
+  const total = feelings.reduce((sum, value) => sum + value, 0);
+
+  return {
+    average: Number((total / feelings.length).toFixed(2)),
+    min: Math.min(...feelings),
+    max: Math.max(...feelings),
+    count: feelings.length,
+  };
+}
+
+function attachFeelingStats(output) {
+  const allFeelings = [];
+
+  for (const day of output.days) {
+    const dayFeelings = collectFeelings(
+      day.conversations.map((conversation) => conversation.analysis?.feeling),
+    );
+    day.feelingStats = computeFeelingStats(dayFeelings);
+    allFeelings.push(...dayFeelings);
+  }
+
+  output.feelingStats = computeFeelingStats(allFeelings);
 }
 
 function sleep(ms) {
@@ -299,6 +355,7 @@ function ensureOutputShape(existingOutput, exportPayload, rubric, model) {
       daySummary: null,
       daySummaryError: null,
       daySummaryUsage: null,
+      feelingStats: null,
     })),
   };
 }
@@ -329,6 +386,7 @@ ${JSON.stringify(daySummaries, null, 2)}
 Return JSON with:
 {
   "overview": "string - 4-6 sentence overview of the whole period",
+  "feeling": "integer -2|-1|0|1|2 holistic mood score for the whole period",
   "themes": ["string"],
   "dominant_intents": ["string"],
   "highlights": ["string"],
@@ -454,7 +512,9 @@ function shouldGenerateMetaSummary(output, options, workItems, daySummariesGener
   }
 
   if (output.metaSummary?.summary && options.resume && workItems.length === 0 && !daySummariesGenerated) {
-    return false;
+    if (output.metaSummary.summary.feeling != null) {
+      return false;
+    }
   }
 
   return true;
@@ -495,6 +555,7 @@ function recomputeStats(output, model) {
 
 function finalizeOutput(output, options, sessionUsage) {
   recomputeStats(output, options.model);
+  attachFeelingStats(output);
   ensureMetaSummary(output, options.model).thisRun = sessionUsage;
   return reorderOutput(output);
 }
@@ -506,6 +567,7 @@ function reorderOutput(output) {
     rubricVersion: output.rubricVersion,
     sourceExport: output.sourceExport,
     stats: output.stats,
+    feelingStats: output.feelingStats,
     metaSummary: output.metaSummary,
     days: output.days,
   };
@@ -547,8 +609,18 @@ function collectWorkItems(exportPayload, options, completed) {
   const exportPayload = loadJson(inputPath, 'Export file');
   const systemPrompt = buildAnalysisPrompt(rubric);
   const existingOutput = loadExistingOutput(outputPath, options.resume);
-  const completed = indexExistingSegments(existingOutput);
+  const completed = indexExistingSegments(existingOutput, rubric.version || '1');
   const workItems = collectWorkItems(exportPayload, options, completed);
+
+  if (
+    existingOutput?.rubricVersion &&
+    existingOutput.rubricVersion !== (rubric.version || '1') &&
+    options.resume
+  ) {
+    console.yellow(
+      `Rubric updated (${existingOutput.rubricVersion} -> ${rubric.version}). Re-analyzing conversations for new fields.`,
+    );
+  }
 
   console.purple('-----------------------------');
   console.purple('Analyze chats by day');
@@ -556,6 +628,9 @@ function collectWorkItems(exportPayload, options, completed) {
   console.cyan(`Input: ${inputPath}`);
   console.cyan(`Output: ${outputPath}`);
   console.cyan(`Model: ${options.model}`);
+  if (options.date) {
+    console.cyan(`Date filter: ${options.date}`);
+  }
   console.cyan(`Pending conversation segments: ${workItems.length}`);
 
   if (options.dryRun) {
@@ -573,6 +648,15 @@ function collectWorkItems(exportPayload, options, completed) {
   let output = ensureOutputShape(existingOutput, exportPayload, rubric, options.model);
   output.model = options.model;
   output.rubricVersion = rubric.version || '1';
+
+  if (
+    existingOutput?.rubricVersion &&
+    existingOutput.rubricVersion !== output.rubricVersion &&
+    options.resume
+  ) {
+    clearStaleSummaries(output);
+  }
+
   const sessionUsage = createEmptyUsageTotals();
   let daySummariesGenerated = false;
 
@@ -623,7 +707,7 @@ function collectWorkItems(exportPayload, options, completed) {
       }
 
       const analyzedConversations = day.conversations.filter((conversation) => conversation.analysis);
-      if (analyzedConversations.length === 0 || day.daySummary) {
+      if (analyzedConversations.length === 0 || (day.daySummary && day.daySummary.feeling != null)) {
         continue;
       }
 

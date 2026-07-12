@@ -10,6 +10,7 @@
     "build": "cross-env NODE_ENV=production NODE_OPTIONS=--max-old-space-size=8192 vite build && node ./scripts/post-build.cjs",
     "build:ci": "cross-env NODE_ENV=development vite build --mode ci",
     "dev": "cross-env NODE_ENV=development vite",
+    "analytics:preview": "cross-env NODE_ENV=development vite --config vite.analytics.config.ts",
     "preview-prod": "cross-env NODE_ENV=development vite preview",
     "test": "cross-env NODE_ENV=development jest --watch",
     "test:ci": "cross-env NODE_ENV=development jest --ci --logHeapUsage",

@@ -1,10 +1,15 @@
 {
-  "version": "1",
+  "version": "2",
   "systemPrompt": "You analyze personal LibreChat conversation transcripts. Return only valid JSON matching the requested schema. Be concise but specific. Base every field on evidence from the transcript. Do not invent facts that are not supported by the messages.",
   "fields": {
     "summary": {
       "type": "string",
       "description": "2-4 sentence summary of what happened in this conversation segment"
+    },
+    "feeling": {
+      "type": "integer",
+      "enum": [-2, -1, 0, 1, 2],
+      "description": "High-level mood score for this segment, based mainly on the user's emotional tone. -2=very low (distressed, hopeless, overwhelmed), -1=low (sad, frustrated, anxious), 0=neutral (informational, flat, mixed), +1=good (calm, engaged, satisfied), +2=very good (hopeful, excited, relieved, uplifted)"
     },
     "topics": {
       "type": "array",
