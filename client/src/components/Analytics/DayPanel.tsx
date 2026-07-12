@@ -2,14 +2,21 @@ import ConversationRow from './ConversationRow';
 import FeelingBadge from './FeelingBadge';
 import { DashboardButton } from './ui';
 import { formatDisplayDate } from './utils';
-import type { AnalysisDay } from './types';
+import type { AnalysisDay, ExportMessage } from './types';
 
 type DayPanelProps = {
   day: AnalysisDay;
   onAnalyzeDay?: (date: string) => void;
+  getMessages?: (date: string, conversationId: string) => ExportMessage[] | null;
+  messagesLoading?: boolean;
 };
 
-export default function DayPanel({ day, onAnalyzeDay }: DayPanelProps) {
+export default function DayPanel({
+  day,
+  onAnalyzeDay,
+  getMessages,
+  messagesLoading = false,
+}: DayPanelProps) {
   const analyzedConversations = day.conversations.filter((conversation) => conversation.analysis);
   const unanalyzedCount = day.conversations.length - analyzedConversations.length;
 
@@ -68,7 +75,12 @@ export default function DayPanel({ day, onAnalyzeDay }: DayPanelProps) {
 
       <div className="space-y-3">
         {day.conversations.map((conversation) => (
-          <ConversationRow key={`${day.date}-${conversation.conversationId}`} conversation={conversation} />
+          <ConversationRow
+            key={`${day.date}-${conversation.conversationId}`}
+            conversation={conversation}
+            messages={getMessages?.(day.date, conversation.conversationId) ?? null}
+            messagesLoading={messagesLoading}
+          />
         ))}
       </div>
     </section>

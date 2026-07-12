@@ -1,5 +1,31 @@
 export type FeelingScore = -2 | -1 | 0 | 1 | 2;
 
+export type ExportMessage = {
+  messageId: string;
+  role: string;
+  sender?: string | null;
+  text: string;
+  createdAt?: string | null;
+  model?: string | null;
+  endpoint?: string | null;
+};
+
+export type ExportConversation = {
+  conversationId: string;
+  title: string;
+  messages: ExportMessage[];
+  messageCount: number;
+};
+
+export type ChatDayExport = {
+  date: string;
+  conversations: ExportConversation[];
+};
+
+export type ChatsByDayExport = {
+  days: ChatDayExport[];
+};
+
 export type ConversationAnalysis = {
   summary: string;
   feeling?: FeelingScore;

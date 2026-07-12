@@ -7,6 +7,7 @@ import FeelingBadge from './FeelingBadge';
 import QuestPanel, { type QuestPanelHandle } from './QuestPanel';
 import { DashboardButton, DashboardSpinner } from './ui';
 import { useAnalysisData } from './useAnalysisData';
+import { useChatExport } from './useChatExport';
 import { formatFeeling, formatTokenCount, formatUsd } from './utils';
 import type { ChatAnalysisExport } from './types';
 
@@ -31,6 +32,7 @@ export default function AnalyticsDashboard({
     dataUrl,
     initialData,
   });
+  const { getMessages, isLoading: messagesLoading, refresh: refreshChatExport } = useChatExport();
 
   const sortedDays = useMemo(
     () => (data ? [...data.days].sort((left, right) => right.date.localeCompare(left.date)) : []),
@@ -93,7 +95,14 @@ export default function AnalyticsDashboard({
         </header>
 
         {enableQuests ? (
-          <QuestPanel ref={questPanelRef} focusDate={activeDate} onQuestComplete={() => void reload()} />
+          <QuestPanel
+            ref={questPanelRef}
+            focusDate={activeDate}
+            onQuestComplete={() => {
+              void reload();
+              void refreshChatExport();
+            }}
+          />
         ) : null}
 
         {isLoading ? (
@@ -167,18 +176,20 @@ export default function AnalyticsDashboard({
             />
 
             {activeDay ? (
-          <DayPanel
-            day={activeDay}
-            onAnalyzeDay={
-              enableQuests
-                ? (date) => {
-                    setSelectedDate(date);
-                    void questPanelRef.current?.analyzeDay(date);
-                  }
-                : undefined
-            }
-          />
-        ) : null}
+              <DayPanel
+                day={activeDay}
+                getMessages={getMessages}
+                messagesLoading={messagesLoading}
+                onAnalyzeDay={
+                  enableQuests
+                    ? (date) => {
+                        setSelectedDate(date);
+                        void questPanelRef.current?.analyzeDay(date);
+                      }
+                    : undefined
+                }
+              />
+            ) : null}
           </>
         ) : null}
       </div>

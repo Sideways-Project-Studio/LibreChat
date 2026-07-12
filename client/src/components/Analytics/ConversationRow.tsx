@@ -1,13 +1,20 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
+import ChatTranscript from './ChatTranscript';
 import FeelingBadge from './FeelingBadge';
-import type { AnalyzedConversation } from './types';
+import type { AnalyzedConversation, ExportMessage } from './types';
 
 type ConversationRowProps = {
   conversation: AnalyzedConversation;
+  messages?: ExportMessage[] | null;
+  messagesLoading?: boolean;
 };
 
-export default function ConversationRow({ conversation }: ConversationRowProps) {
+export default function ConversationRow({
+  conversation,
+  messages = null,
+  messagesLoading = false,
+}: ConversationRowProps) {
   const [isOpen, setIsOpen] = useState(false);
   const analysis = conversation.analysis;
 
@@ -42,14 +49,14 @@ export default function ConversationRow({ conversation }: ConversationRowProps) 
           <p className="mt-1 text-xs text-text-secondary">
             {conversation.messageCount} messages
             {analysis?.quality_score != null ? ` · quality ${analysis.quality_score}/5` : ''}
-            {!isOpen && analysis?.summary ? ' · click to expand' : ''}
+            {!isOpen ? ' · click to expand' : ''}
           </p>
         </div>
       </button>
 
-      {isOpen && analysis ? (
+      {isOpen ? (
         <div className="space-y-4 border-t border-border-medium px-4 py-4 text-sm">
-          {analysis.topics && analysis.topics.length > 0 ? (
+          {analysis?.topics && analysis.topics.length > 0 ? (
             <div>
               <p className="mb-2 font-medium text-text-primary">Topics</p>
               <div className="flex flex-wrap gap-2">
@@ -65,7 +72,7 @@ export default function ConversationRow({ conversation }: ConversationRowProps) 
             </div>
           ) : null}
 
-          {analysis.tags && analysis.tags.length > 0 ? (
+          {analysis?.tags && analysis.tags.length > 0 ? (
             <div>
               <p className="mb-2 font-medium text-text-primary">Tags</p>
               <div className="flex flex-wrap gap-2">
@@ -81,7 +88,7 @@ export default function ConversationRow({ conversation }: ConversationRowProps) 
             </div>
           ) : null}
 
-          {analysis.action_items && analysis.action_items.length > 0 ? (
+          {analysis?.action_items && analysis.action_items.length > 0 ? (
             <div>
               <p className="mb-2 font-medium text-text-primary">Action items</p>
               <ul className="list-disc space-y-1 pl-5 text-text-secondary">
@@ -92,12 +99,17 @@ export default function ConversationRow({ conversation }: ConversationRowProps) 
             </div>
           ) : null}
 
-          {analysis.notes ? (
+          {analysis?.notes ? (
             <div>
               <p className="mb-2 font-medium text-text-primary">Notes</p>
               <p className="text-text-secondary">{analysis.notes}</p>
             </div>
           ) : null}
+
+          <div>
+            <p className="mb-2 font-medium text-text-primary">Chat</p>
+            <ChatTranscript messages={messages} isLoading={messagesLoading} />
+          </div>
         </div>
       ) : null}
     </article>

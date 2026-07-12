@@ -5,12 +5,14 @@ export { useAnalysisData } from './useAnalysisData';
 export { default as QuestPanel } from './QuestPanel';
 export { useQuestRunner } from './useQuestRunner';
 export { useExportDays } from './useExportDays';
+export { useChatExport } from './useChatExport';
 export type { QuestPanelHandle } from './QuestPanel';
 export type {
   AnalysisDay,
   AnalyzedConversation,
   ChatAnalysisExport,
   ConversationAnalysis,
+  ExportMessage,
   FeelingScore,
   FeelingStats,
   MetaSummary,
