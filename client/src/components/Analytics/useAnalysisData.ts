@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { request } from 'librechat-data-provider';
 import type { ChatAnalysisExport } from './types';
 
 type UseAnalysisDataOptions = {
@@ -35,11 +36,7 @@ export function useAnalysisData({
     setError(null);
 
     try {
-      const response = await fetch(dataUrl);
-      if (!response.ok) {
-        throw new Error(`Failed to load analysis data (${response.status})`);
-      }
-      const payload = (await response.json()) as ChatAnalysisExport;
+      const payload = await request.get<ChatAnalysisExport>(dataUrl);
       setData(payload);
       setSourceLabel(dataUrl);
     } catch (loadError) {

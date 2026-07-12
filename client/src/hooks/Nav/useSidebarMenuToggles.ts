@@ -146,6 +146,11 @@ export default function useSidebarMenuToggles() {
         labelKey: 'com_nav_sidebar_hide_mcp',
         available: mcpSidebarAvailable,
       },
+      {
+        id: SIDEBAR_MENU_IDS.analytics,
+        labelKey: 'com_nav_sidebar_hide_analytics',
+        available: true,
+      },
     ];
   }, [
     endpointsConfig,

@@ -5,6 +5,7 @@ import {
   Bot,
   Brain,
   Bookmark,
+  BarChart3,
   NotebookPen,
   ScrollText,
   ArrowRightToLine,
@@ -33,6 +34,7 @@ import BookmarkPanel from '~/components/SidePanel/Bookmarks/BookmarkPanel';
 import PanelSwitch from '~/components/SidePanel/Builder/PanelSwitch';
 import Parameters from '~/components/SidePanel/Parameters/Panel';
 import { MemoryPanel } from '~/components/SidePanel/Memories';
+import { AnalyticsPanel } from '~/components/SidePanel/Analytics';
 import FilesPanel from '~/components/SidePanel/Files/Panel';
 import { PromptsAccordion } from '~/components/Prompts';
 import { SkillsAccordion } from '~/components/Skills';
@@ -207,6 +209,16 @@ export default function useSideNavLinks({
         icon: MCPIcon,
         id: 'mcp-builder',
         Component: MCPBuilderPanel,
+      });
+    }
+
+    if (!isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.analytics)) {
+      links.push({
+        title: 'com_ui_analytics',
+        label: '',
+        icon: BarChart3,
+        id: SIDEBAR_MENU_IDS.analytics,
+        Component: AnalyticsPanel,
       });
     }
 

@@ -13,6 +13,8 @@ import type { ChatAnalysisExport } from './types';
 
 export type AnalyticsDashboardProps = {
   dataUrl?: string;
+  exportDataUrl?: string;
+  questsApiBase?: string;
   initialData?: ChatAnalysisExport;
   standalone?: boolean;
   title?: string;
@@ -21,6 +23,8 @@ export type AnalyticsDashboardProps = {
 
 export default function AnalyticsDashboard({
   dataUrl,
+  exportDataUrl = '/data/chats-by-day.json',
+  questsApiBase = '/api/quests',
   initialData,
   standalone = false,
   title = 'Chat Analytics',
@@ -32,7 +36,11 @@ export default function AnalyticsDashboard({
     dataUrl,
     initialData,
   });
-  const { getMessages, isLoading: messagesLoading, refresh: refreshChatExport } = useChatExport();
+  const {
+    getMessages,
+    isLoading: messagesLoading,
+    refresh: refreshChatExport,
+  } = useChatExport(exportDataUrl);
 
   const sortedDays = useMemo(
     () => (data ? [...data.days].sort((left, right) => right.date.localeCompare(left.date)) : []),
@@ -53,51 +61,72 @@ export default function AnalyticsDashboard({
   };
 
   return (
-    <main className="min-h-screen bg-surface-primary text-text-primary">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:px-6">
-        <header className="flex flex-wrap items-start justify-between gap-4">
+    <main
+      className={
+        standalone
+          ? 'min-h-screen bg-surface-primary text-text-primary'
+          : 'bg-transparent text-text-primary'
+      }
+    >
+      <div
+        className={
+          standalone
+            ? 'mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 md:px-6'
+            : 'flex w-full flex-col gap-4'
+        }
+      >
+        <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-text-secondary">
-              <BarChart3 className="h-5 w-5" aria-hidden="true" />
-              <span className="text-sm font-medium">LibreChat Analytics v1</span>
+            <div className="mb-1 flex items-center gap-2 text-text-secondary">
+              <BarChart3 className="h-4 w-4" aria-hidden="true" />
+              <span className="text-sm font-medium">
+                {standalone ? 'LibreChat Analytics v1' : title}
+              </span>
             </div>
-            <h1 className="text-3xl font-bold tracking-tight text-text-primary">{title}</h1>
-            <p className="mt-2 max-w-2xl text-sm text-text-secondary">
-              Mood, topics, and usage insights from exported chat analysis. This preview uses the
-              same components planned for the main LibreChat UI.
-            </p>
+            {standalone ? (
+              <>
+                <h1 className="text-3xl font-bold tracking-tight text-text-primary">{title}</h1>
+                <p className="mt-2 max-w-2xl text-sm text-text-secondary">
+                  Mood, topics, and usage insights from exported chat analysis.
+                </p>
+              </>
+            ) : (
+              <p className="text-sm text-text-secondary">
+                Mood, topics, and usage from your chat analysis.
+              </p>
+            )}
             {sourceLabel ? (
               <p className="mt-2 text-xs text-text-secondary">Source: {sourceLabel}</p>
             ) : null}
           </div>
 
-          {standalone ? (
-            <div className="flex flex-wrap items-center gap-2">
-              {dataUrl ? (
-                <DashboardButton type="button" onClick={() => void reload()}>
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                  Reload
-                </DashboardButton>
-              ) : null}
-              <DashboardButton type="button" variant="primary" onClick={() => fileInputRef.current?.click()}>
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                Load JSON
+          <div className="flex flex-wrap items-center gap-2">
+            {dataUrl ? (
+              <DashboardButton type="button" onClick={() => void reload()}>
+                <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                Reload
               </DashboardButton>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="application/json,.json"
-                className="hidden"
-                onChange={(event) => void handleFileChange(event)}
-              />
-            </div>
-          ) : null}
+            ) : null}
+            <DashboardButton type="button" variant="primary" onClick={() => fileInputRef.current?.click()}>
+              <Upload className="h-4 w-4" aria-hidden="true" />
+              Load JSON
+            </DashboardButton>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="application/json,.json"
+              className="hidden"
+              onChange={(event) => void handleFileChange(event)}
+            />
+          </div>
         </header>
 
         {enableQuests ? (
           <QuestPanel
             ref={questPanelRef}
             focusDate={activeDate}
+            exportDataUrl={exportDataUrl}
+            questsApiBase={questsApiBase}
             onQuestComplete={() => {
               void reload();
               void refreshChatExport();
@@ -115,18 +144,16 @@ export default function AnalyticsDashboard({
         {error ? (
           <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
             {error}
-            {standalone ? (
-              <p className="mt-2 text-text-secondary">
-                Run <code className="rounded bg-surface-tertiary px-1">npm run analyze-chats-by-day</code>{' '}
-                or upload <code className="rounded bg-surface-tertiary px-1">analysis/chat-analysis.json</code>.
-              </p>
-            ) : null}
+            <p className="mt-2 text-text-secondary">
+              Run export/analyze quests, or upload{' '}
+              <code className="rounded bg-surface-tertiary px-1">analysis/chat-analysis.json</code>.
+            </p>
           </div>
         ) : null}
 
         {data ? (
           <>
-            <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <section className="grid gap-3 sm:grid-cols-2">
               <StatCard
                 label="Analyzed segments"
                 value={`${data.stats.analyzedSegments}/${data.stats.conversationSegments}`}
@@ -154,9 +181,9 @@ export default function AnalyticsDashboard({
             </section>
 
             {data.metaSummary?.summary ? (
-              <section className="rounded-xl border border-border-medium bg-surface-secondary p-5">
+              <section className="rounded-xl border border-border-medium bg-surface-secondary p-4">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
-                  <h2 className="text-lg font-semibold text-text-primary">Period overview</h2>
+                  <h2 className="text-base font-semibold text-text-primary">Period overview</h2>
                   {data.metaSummary.summary.feeling != null ? (
                     <FeelingBadge value={data.metaSummary.summary.feeling} />
                   ) : null}

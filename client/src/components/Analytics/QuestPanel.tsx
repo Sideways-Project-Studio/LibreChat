@@ -14,6 +14,8 @@ type QuestPanelProps = {
   onQuestComplete?: () => void;
   defaultModel?: string;
   focusDate?: string | null;
+  exportDataUrl?: string;
+  questsApiBase?: string;
 };
 
 function questLabel(type: QuestType, date: string | null): string {
@@ -46,7 +48,13 @@ function statusClass(status: AnalyticsQuest['status'] | 'skipped'): string {
 }
 
 const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestPanel(
-  { onQuestComplete, defaultModel = 'openai/gpt-4o-mini', focusDate = null },
+  {
+    onQuestComplete,
+    defaultModel = 'openai/gpt-4o-mini',
+    focusDate = null,
+    exportDataUrl = '/data/chats-by-day.json',
+    questsApiBase = '/api/quests',
+  },
   ref,
 ) {
   const [model, setModel] = useState(defaultModel);
@@ -54,8 +62,9 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
   const [actionError, setActionError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState<QuestType | null>(null);
 
-  const { dates, refresh: refreshExportDays } = useExportDays();
+  const { dates, refresh: refreshExportDays } = useExportDays(exportDataUrl);
   const { quests, activeQuest, isLoading, error, startQuest, cancelQuest } = useQuestRunner({
+    apiBase: questsApiBase,
     onQuestComplete: () => {
       refreshExportDays();
       onQuestComplete?.();

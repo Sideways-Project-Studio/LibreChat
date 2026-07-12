@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { request } from 'librechat-data-provider';
 import type { ChatsByDayExport, ExportMessage } from './types';
 
 type UseChatExportResult = {
@@ -27,13 +28,7 @@ export function useChatExport(dataUrl = '/data/chats-by-day.json'): UseChatExpor
     setIsLoading(true);
     setError(null);
     try {
-      const response = await fetch(dataUrl);
-      if (!response.ok) {
-        setIndex(new Map());
-        setError(`Failed to load chat export (${response.status})`);
-        return;
-      }
-      const payload = (await response.json()) as ChatsByDayExport;
+      const payload = await request.get<ChatsByDayExport>(dataUrl);
       setIndex(buildIndex(payload));
     } catch (loadError) {
       setIndex(new Map());

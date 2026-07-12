@@ -16,6 +16,8 @@ createRoot(rootElement).render(
     standalone
     enableQuests
     dataUrl="/data/chat-analysis.json"
+    exportDataUrl="/data/chats-by-day.json"
+    questsApiBase="/api/quests"
     title="Chat Analytics Preview"
   />,
 );

@@ -1,9 +1,17 @@
 import AnalyticsDashboard from './AnalyticsDashboard';
 
 /**
- * Future LibreChat route entry point.
- * Wire this into `client/src/routes/index.tsx` as a lazy route when ready.
+ * In-app Analytics entry (also usable as a future dedicated route).
  */
 export default function AnalyticsView() {
-  return <AnalyticsDashboard dataUrl="/api/analytics/chat-analysis" standalone={false} />;
+  return (
+    <AnalyticsDashboard
+      standalone={false}
+      enableQuests
+      dataUrl="/api/analytics/chat-analysis"
+      exportDataUrl="/api/analytics/chats-by-day"
+      questsApiBase="/api/analytics/quests"
+      title="Analytics"
+    />
+  );
 }

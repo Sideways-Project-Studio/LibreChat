@@ -10,6 +10,7 @@ export const SIDEBAR_MENU_IDS = {
   files: 'files',
   parameters: 'parameters',
   mcp: 'mcp-builder',
+  analytics: 'analytics',
 } as const;
 
 export type SidebarMenuId = (typeof SIDEBAR_MENU_IDS)[keyof typeof SIDEBAR_MENU_IDS];

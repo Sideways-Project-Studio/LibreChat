@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { request } from 'librechat-data-provider';
 import type { AnalyticsQuest, CreateQuestPayload, QuestListResponse, QuestType } from './quest-types';
 
 type UseQuestRunnerOptions = {
@@ -31,11 +32,7 @@ export function useQuestRunner({
   const refresh = useCallback(async () => {
     setError(null);
     try {
-      const response = await fetch(apiBase);
-      if (!response.ok) {
-        throw new Error(`Failed to load quests (${response.status})`);
-      }
-      const payload = (await response.json()) as QuestListResponse;
+      const payload = await request.get<QuestListResponse>(apiBase);
       setQuests(payload.quests);
 
       const previousActiveId = previousActiveIdRef.current;
@@ -76,27 +73,20 @@ export function useQuestRunner({
   const startQuest = useCallback(
     async (type: QuestType, options: Omit<CreateQuestPayload, 'type'> = {}) => {
       setError(null);
-      const response = await fetch(apiBase, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ type, ...options }),
-      });
-
-      if (!response.ok) {
-        const payload = (await response.json()) as { error?: string };
-        throw new Error(payload.error || `Failed to start quest (${response.status})`);
+      try {
+        await request.post(apiBase, { type, ...options });
+        await refresh();
+      } catch (startError) {
+        const message =
+          startError instanceof Error ? startError.message : `Failed to start quest`;
+        throw new Error(message);
       }
-
-      await refresh();
     },
     [apiBase, refresh],
   );
 
   const cancelQuest = useCallback(async () => {
-    const response = await fetch(`${apiBase}/active/cancel`, { method: 'POST' });
-    if (!response.ok) {
-      throw new Error(`Failed to cancel quest (${response.status})`);
-    }
+    await request.post(`${apiBase}/active/cancel`);
     await refresh();
   }, [apiBase, refresh]);
 
