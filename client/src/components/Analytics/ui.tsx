@@ -18,8 +18,8 @@ export function DashboardButton({
       className={cn(
         'inline-flex h-9 items-center justify-center gap-2 rounded-lg px-3 text-sm font-medium transition-colors',
         variant === 'primary'
-          ? 'bg-green-600 text-white hover:bg-green-700'
-          : 'border border-border-medium bg-surface-secondary text-text-primary hover:bg-surface-tertiary',
+          ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+          : 'border border-border-medium bg-surface-primary text-text-primary hover:bg-surface-hover',
         className,
       )}
       {...props}
@@ -32,7 +32,7 @@ export function DashboardButton({
 export function DashboardSpinner() {
   return (
     <span
-      className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-text-secondary border-t-transparent"
+      className="inline-block h-5 w-5 animate-spin rounded-full border-2 border-primary border-t-transparent"
       aria-hidden="true"
     />
   );

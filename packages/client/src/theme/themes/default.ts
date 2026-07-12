@@ -1,72 +1,71 @@
 import { IThemeRGB } from '../types';
 
 /**
- * Default light theme
- * RGB values extracted from the existing CSS variables
+ * Default light theme — lime brand accents on light surfaces
  */
 export const defaultTheme: IThemeRGB = {
   // Text colors
-  'rgb-text-primary': '33 33 33', // #212121 (gray-800)
-  'rgb-text-secondary': '66 66 66', // #424242 (gray-600)
-  'rgb-text-secondary-alt': '89 89 89', // #595959 (gray-500)
-  'rgb-text-tertiary': '89 89 89', // #595959 (gray-500)
+  'rgb-text-primary': '11 15 12', // #0b0f0c (background used as ink)
+  'rgb-text-secondary': '138 155 136', // #8a9b88
+  'rgb-text-secondary-alt': '138 155 136', // #8a9b88
+  'rgb-text-tertiary': '138 155 136', // #8a9b88
   'rgb-text-warning': '245 158 11', // #f59e0b (amber-500)
 
   // Ring colors
-  'rgb-ring-primary': '89 89 89', // #595959 (gray-500)
+  'rgb-ring-primary': '183 255 0', // #b7ff00
 
   // Header colors
-  'rgb-header-primary': '255 255 255', // #fff (white)
-  'rgb-header-hover': '247 247 248', // #f7f7f8 (gray-50)
-  'rgb-header-button-hover': '247 247 248', // #f7f7f8 (gray-50)
+  'rgb-header-primary': '255 255 255', // #fff
+  'rgb-header-hover': '231 242 231', // #e7f2e7
+  'rgb-header-button-hover': '231 242 231', // #e7f2e7
 
   // Surface colors
-  'rgb-surface-active': '236 236 236', // #ececec (gray-100)
-  'rgb-surface-active-alt': '227 227 227', // #e3e3e3 (gray-200)
-  'rgb-surface-hover': '227 227 227', // #e3e3e3 (gray-200)
-  'rgb-surface-hover-alt': '205 205 205', // #cdcdcd (gray-300)
-  'rgb-surface-primary': '255 255 255', // #fff (white)
-  'rgb-surface-primary-alt': '247 247 248', // #f7f7f8 (gray-50)
-  'rgb-surface-primary-contrast': '236 236 236', // #ececec (gray-100)
-  'rgb-surface-secondary': '247 247 248', // #f7f7f8 (gray-50)
-  'rgb-surface-secondary-alt': '227 227 227', // #e3e3e3 (gray-200)
-  'rgb-surface-tertiary': '236 236 236', // #ececec (gray-100)
-  'rgb-surface-tertiary-alt': '255 255 255', // #fff (white)
-  'rgb-surface-dialog': '255 255 255', // #fff (white)
-  'rgb-surface-submit': '4 120 87', // #047857 (green-700)
-  'rgb-surface-submit-hover': '6 95 70', // #065f46 (green-800)
-  'rgb-surface-destructive': '185 28 28', // #b91c1c (red-700)
-  'rgb-surface-destructive-hover': '153 27 27', // #991b1b (red-800)
-  'rgb-surface-chat': '255 255 255', // #fff (white)
+  'rgb-surface-active': '231 242 231', // #e7f2e7
+  'rgb-surface-active-alt': '213 226 213', // #d5e2d5
+  'rgb-surface-hover': '231 242 231', // #e7f2e7
+  'rgb-surface-hover-alt': '213 226 213', // #d5e2d5
+  'rgb-surface-primary': '255 255 255', // #fff
+  'rgb-surface-primary-alt': '244 248 244', // #f4f8f4
+  'rgb-surface-primary-contrast': '231 242 231', // #e7f2e7
+  'rgb-surface-secondary': '244 248 244', // #f4f8f4
+  'rgb-surface-secondary-alt': '231 242 231', // #e7f2e7
+  'rgb-surface-tertiary': '231 242 231', // #e7f2e7
+  'rgb-surface-tertiary-alt': '255 255 255', // #fff
+  'rgb-surface-dialog': '255 255 255', // #fff
+  'rgb-surface-submit': '183 255 0', // #b7ff00
+  'rgb-surface-submit-hover': '154 217 0', // #9ad900
+  'rgb-surface-destructive': '255 107 107', // #ff6b6b
+  'rgb-surface-destructive-hover': '229 85 85', // #e55555
+  'rgb-surface-chat': '255 255 255', // #fff
 
   // Border colors
-  'rgb-border-light': '227 227 227', // #e3e3e3 (gray-200)
-  'rgb-border-medium': '205 205 205', // #cdcdcd (gray-300)
-  'rgb-border-medium-alt': '205 205 205', // #cdcdcd (gray-300)
-  'rgb-border-heavy': '153 150 150', // #999696 (gray-400)
-  'rgb-border-xheavy': '89 89 89', // #595959 (gray-500)
+  'rgb-border-light': '213 226 213', // #d5e2d5
+  'rgb-border-medium': '138 155 136', // #8a9b88
+  'rgb-border-medium-alt': '138 155 136', // #8a9b88
+  'rgb-border-heavy': '138 155 136', // #8a9b88
+  'rgb-border-xheavy': '30 42 26', // #1e2a1a
 
   // Brand colors
-  'rgb-brand-purple': '171 104 255', // #ab68ff
+  'rgb-brand-purple': '183 255 0', // #b7ff00
 
   // Presentation
-  'rgb-presentation': '255 255 255', // #fff (white)
+  'rgb-presentation': '255 255 255', // #fff
 
-  // Utility colors (mapped to existing colors for backwards compatibility)
-  'rgb-background': '255 255 255', // Same as surface-primary
-  'rgb-foreground': '17 17 17', // Same as text-primary
-  'rgb-primary': '235 235 235', // Same as surface-active
-  'rgb-primary-foreground': '0 0 0', // Same as surface-primary-contrast
-  'rgb-secondary': '247 247 248', // Same as surface-secondary
-  'rgb-secondary-foreground': '66 66 66', // Same as text-secondary
-  'rgb-muted': '250 250 250', // Same as surface-tertiary
-  'rgb-muted-foreground': '120 120 120', // Same as text-tertiary
-  'rgb-accent': '245 245 245', // Same as surface-active-alt
-  'rgb-accent-foreground': '17 17 17', // Same as text-primary
-  'rgb-destructive-foreground': '17 17 17', // Same as text-primary
-  'rgb-border': '215 215 215', // Same as border-medium
-  'rgb-input': '230 230 230', // Same as border-light
-  'rgb-ring': '180 180 180', // Same as ring-primary
-  'rgb-card': '247 247 248', // Same as surface-secondary
-  'rgb-card-foreground': '17 17 17', // Same as text-primary
+  // Utility colors
+  'rgb-background': '255 255 255', // #fff
+  'rgb-foreground': '11 15 12', // #0b0f0c
+  'rgb-primary': '183 255 0', // #b7ff00
+  'rgb-primary-foreground': '0 0 0', // #000000
+  'rgb-secondary': '231 242 231', // #e7f2e7
+  'rgb-secondary-foreground': '11 15 12', // #0b0f0c
+  'rgb-muted': '231 242 231', // #e7f2e7
+  'rgb-muted-foreground': '138 155 136', // #8a9b88
+  'rgb-accent': '231 242 231', // #e7f2e7
+  'rgb-accent-foreground': '11 15 12', // #0b0f0c
+  'rgb-destructive-foreground': '0 0 0', // #000000
+  'rgb-border': '213 226 213', // #d5e2d5
+  'rgb-input': '213 226 213', // #d5e2d5
+  'rgb-ring': '183 255 0', // #b7ff00
+  'rgb-card': '244 248 244', // #f4f8f4
+  'rgb-card-foreground': '11 15 12', // #0b0f0c
 };

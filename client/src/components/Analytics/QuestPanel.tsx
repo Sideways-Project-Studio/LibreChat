@@ -35,11 +35,11 @@ function questLabel(type: QuestType, date: string | null): string {
 function statusClass(status: AnalyticsQuest['status'] | 'skipped'): string {
   switch (status) {
     case 'completed':
-      return 'text-green-600 dark:text-green-300';
+      return 'text-primary';
     case 'failed':
-      return 'text-red-600 dark:text-red-300';
+      return 'text-text-destructive';
     case 'running':
-      return 'text-blue-600 dark:text-blue-300';
+      return 'text-primary';
     case 'skipped':
       return 'text-text-secondary';
     default:
@@ -164,7 +164,7 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
           <select
             value={analyzeDate}
             onChange={(event) => setAnalyzeDate(event.target.value)}
-            className="rounded-lg border border-border-medium bg-surface-primary px-3 py-2 text-text-primary"
+            className="rounded-lg border border-border-medium bg-black px-3 py-2 text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
           >
             <option value="" disabled>
               Select a day…
@@ -181,7 +181,7 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
           <input
             value={model}
             onChange={(event) => setModel(event.target.value)}
-            className="rounded-lg border border-border-medium bg-surface-primary px-3 py-2 text-text-primary"
+            className="rounded-lg border border-border-medium bg-black px-3 py-2 text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
             placeholder="openai/gpt-4o-mini"
           />
         </label>
@@ -217,7 +217,7 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
           Analyze all remaining
         </DashboardButton>
         {selectedDate ? (
-          <span className="self-center text-xs font-medium text-blue-600 dark:text-blue-300">
+          <span className="self-center text-xs font-medium text-primary">
             Scope: {formatDisplayDate(selectedDate)} only
           </span>
         ) : (
@@ -232,7 +232,7 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
       </div>
 
       {error || actionError ? (
-        <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-700 dark:text-red-300">
+        <div className="mb-4 rounded-lg border border-border-destructive bg-surface-destructive/10 px-3 py-2 text-sm text-text-destructive">
           {actionError || error}
         </div>
       ) : null}
@@ -247,7 +247,7 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
             {activeQuest.status === 'running' ? <DashboardSpinner /> : null}
           </div>
           {activeQuest.date ? (
-            <p className="mb-2 text-xs font-medium text-blue-600 dark:text-blue-300">
+            <p className="mb-2 text-xs font-medium text-primary">
               Date filter: {activeQuest.date}
               {(() => {
                 const summary = parseQuestLogSummary(activeQuest.logs);
@@ -255,7 +255,7 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
               })()}
             </p>
           ) : (
-            <p className="mb-2 text-xs text-amber-700 dark:text-amber-300">
+            <p className="mb-2 text-xs text-text-warning">
               No date filter — analyzing all remaining segments
             </p>
           )}

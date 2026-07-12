@@ -24,33 +24,33 @@ export function formatFeeling(value: number | undefined | null): string {
 
 export function feelingBarClass(value: number): string {
   if (value >= 1.5) {
-    return 'bg-green-500';
+    return 'bg-primary';
   }
   if (value >= 0.5) {
-    return 'bg-emerald-400';
+    return 'bg-primary/70';
   }
   if (value > -0.5) {
-    return 'bg-gray-400';
+    return 'bg-muted-foreground';
   }
   if (value > -1.5) {
-    return 'bg-orange-400';
+    return 'bg-text-warning';
   }
-  return 'bg-red-500';
+  return 'bg-surface-destructive';
 }
 
 export function feelingBadgeClass(value: FeelingScore | number): string {
   const rounded = Math.round(value) as FeelingScore;
   switch (rounded) {
     case 2:
-      return 'bg-green-500/15 text-green-600 dark:text-green-300';
+      return 'bg-primary/15 text-primary';
     case 1:
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300';
+      return 'bg-primary/10 text-primary/90';
     case 0:
-      return 'bg-gray-500/15 text-text-secondary';
+      return 'bg-surface-tertiary text-text-secondary';
     case -1:
-      return 'bg-orange-500/15 text-orange-700 dark:text-orange-300';
+      return 'bg-text-warning/15 text-text-warning';
     case -2:
-      return 'bg-red-500/15 text-red-700 dark:text-red-300';
+      return 'bg-surface-destructive/15 text-text-destructive';
     default:
       return 'bg-surface-tertiary text-text-secondary';
   }
