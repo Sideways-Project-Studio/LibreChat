@@ -7,6 +7,7 @@ import type { AnalysisDay, ExportMessage } from './types';
 type DayPanelProps = {
   day: AnalysisDay;
   onAnalyzeDay?: (date: string) => void;
+  onClearDay?: (date: string) => void;
   getMessages?: (date: string, conversationId: string) => ExportMessage[] | null;
   messagesLoading?: boolean;
 };
@@ -14,6 +15,7 @@ type DayPanelProps = {
 export default function DayPanel({
   day,
   onAnalyzeDay,
+  onClearDay,
   getMessages,
   messagesLoading = false,
 }: DayPanelProps) {
@@ -36,6 +38,11 @@ export default function DayPanel({
             {onAnalyzeDay ? (
               <DashboardButton type="button" variant="primary" onClick={() => onAnalyzeDay(day.date)}>
                 Analyze this day
+              </DashboardButton>
+            ) : null}
+            {onClearDay ? (
+              <DashboardButton type="button" onClick={() => onClearDay(day.date)}>
+                Clear analysis
               </DashboardButton>
             ) : null}
             {day.daySummary?.feeling != null ? (

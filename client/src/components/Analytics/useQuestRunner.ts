@@ -15,6 +15,7 @@ type UseQuestRunnerResult = {
   error: string | null;
   startQuest: (type: QuestType, options?: Omit<CreateQuestPayload, 'type'>) => Promise<void>;
   cancelQuest: () => Promise<void>;
+  clearDay: (date: string) => Promise<{ date: string; clearedConversations: number }>;
   refresh: () => Promise<void>;
 };
 
@@ -91,6 +92,24 @@ export function useQuestRunner({
     await refresh();
   }, [apiBase, refresh]);
 
+  const clearDay = useCallback(
+    async (date: string) => {
+      setError(null);
+      try {
+        const result = await request.post<{ date: string; clearedConversations: number }>(
+          `${apiBase}/clear-day`,
+          { date },
+        );
+        return result;
+      } catch (clearError) {
+        const message =
+          clearError instanceof Error ? clearError.message : 'Failed to clear day analysis';
+        throw new Error(message);
+      }
+    },
+    [apiBase],
+  );
+
   return {
     quests,
     activeQuest,
@@ -98,6 +117,7 @@ export function useQuestRunner({
     error,
     startQuest,
     cancelQuest,
+    clearDay,
     refresh,
   };
 }

@@ -92,6 +92,21 @@ router.post('/quests/active/cancel', (_req, res) => {
   }
 });
 
+router.post('/quests/clear-day', (req, res) => {
+  try {
+    const result = questService.clearDayAnalysis(req.body?.date);
+    res.status(200).json(result);
+  } catch (error) {
+    console.error('[analytics] Failed to clear day analysis', error);
+    const status = /not found/i.test(error.message || '')
+      ? 404
+      : /Invalid date|Cannot clear/i.test(error.message || '')
+        ? 400
+        : 500;
+    res.status(status).json({ error: error.message || 'Failed to clear day analysis' });
+  }
+});
+
 router.get('/quests/:id', (req, res) => {
   try {
     const quest = questService.getQuest(req.params.id);

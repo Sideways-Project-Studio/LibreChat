@@ -249,12 +249,120 @@ function createAnalyticsQuestService(repoRoot) {
     return true;
   }
 
+  function computeFeelingStats(feelings) {
+    if (feelings.length === 0) {
+      return null;
+    }
+
+    const total = feelings.reduce((sum, value) => sum + value, 0);
+    return {
+      average: Number((total / feelings.length).toFixed(2)),
+      min: Math.min(...feelings),
+      max: Math.max(...feelings),
+      count: feelings.length,
+    };
+  }
+
+  function recomputeAnalysisAggregates(output) {
+    let analyzedSegments = 0;
+    let failedSegments = 0;
+    let daySummaries = 0;
+    let conversationSegments = 0;
+    const allFeelings = [];
+
+    for (const day of output.days || []) {
+      const dayFeelings = [];
+      for (const conversation of day.conversations || []) {
+        conversationSegments += 1;
+        if (conversation.analysis) {
+          analyzedSegments += 1;
+        }
+        if (conversation.error) {
+          failedSegments += 1;
+        }
+        if (typeof conversation.analysis?.feeling === 'number') {
+          dayFeelings.push(conversation.analysis.feeling);
+        }
+      }
+      day.feelingStats = computeFeelingStats(dayFeelings);
+      allFeelings.push(...dayFeelings);
+      if (day.daySummary) {
+        daySummaries += 1;
+      }
+    }
+
+    output.stats = {
+      ...(output.stats || {}),
+      conversationSegments,
+      analyzedSegments,
+      failedSegments,
+      daySummaries,
+    };
+    output.feelingStats = computeFeelingStats(allFeelings);
+  }
+
+  function clearDayAnalysis(date) {
+    if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+      throw new Error('Invalid date. Use YYYY-MM-DD.');
+    }
+
+    if (activeQuest && ['queued', 'running'].includes(activeQuest.status)) {
+      throw new Error('Cannot clear a day while a quest is running.');
+    }
+
+    const analysisPath = path.join(analysisDir, 'chat-analysis.json');
+    if (!fs.existsSync(analysisPath)) {
+      throw new Error('chat-analysis.json not found. Run analyze first.');
+    }
+
+    const output = JSON.parse(fs.readFileSync(analysisPath, 'utf8'));
+    const day = (output.days || []).find((item) => item.date === date);
+    if (!day) {
+      throw new Error(`Day ${date} not found in analysis.`);
+    }
+
+    let clearedConversations = 0;
+    for (const conversation of day.conversations || []) {
+      if (conversation.analysis || conversation.error || conversation.usage) {
+        clearedConversations += 1;
+      }
+      conversation.analysis = null;
+      conversation.error = null;
+      conversation.usage = null;
+    }
+
+    day.daySummary = null;
+    day.daySummaryError = null;
+    day.daySummaryUsage = null;
+    day.feelingStats = null;
+
+    if (output.metaSummary) {
+      output.metaSummary.summary = null;
+      output.metaSummary.error = null;
+      output.metaSummary.usageDetails = null;
+      output.metaSummary.updatedAt = new Date().toISOString();
+    }
+
+    recomputeAnalysisAggregates(output);
+    output.analyzedAt = new Date().toISOString();
+    fs.writeFileSync(analysisPath, `${JSON.stringify(output, null, 2)}\n`, 'utf8');
+
+    return {
+      date,
+      clearedConversations,
+      conversationCount: (day.conversations || []).length,
+      stats: output.stats,
+      feelingStats: output.feelingStats,
+    };
+  }
+
   return {
     createQuest,
     getQuest,
     listQuests,
     getActiveQuest,
     cancelActiveQuest,
+    clearDayAnalysis,
   };
 }
 
@@ -320,6 +428,13 @@ function createAnalyticsQuestMiddleware(repoRoot) {
 
       if (url.pathname === '/api/quests/active/cancel' && request.method === 'POST') {
         sendJson(response, 200, { cancelled: service.cancelActiveQuest() });
+        return;
+      }
+
+      if (url.pathname === '/api/quests/clear-day' && request.method === 'POST') {
+        const payload = await readJsonBody(request);
+        const result = service.clearDayAnalysis(payload.date);
+        sendJson(response, 200, result);
         return;
       }
 

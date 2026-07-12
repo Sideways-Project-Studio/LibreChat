@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useState } from 'react';
-import { Play, Square, Swords } from 'lucide-react';
+import { Eraser, Play, Square, Swords } from 'lucide-react';
 import { DashboardButton, DashboardSpinner } from './ui';
 import { useExportDays } from './useExportDays';
 import { useQuestRunner } from './useQuestRunner';
@@ -8,6 +8,7 @@ import type { AnalyticsQuest, CreateQuestPayload, QuestType } from './quest-type
 
 export type QuestPanelHandle = {
   analyzeDay: (date: string) => Promise<void>;
+  clearDay: (date: string) => Promise<void>;
 };
 
 type QuestPanelProps = {
@@ -61,9 +62,10 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
   const [analyzeDate, setAnalyzeDate] = useState<string>('');
   const [actionError, setActionError] = useState<string | null>(null);
   const [isStarting, setIsStarting] = useState<QuestType | null>(null);
+  const [isClearing, setIsClearing] = useState(false);
 
   const { dates, refresh: refreshExportDays } = useExportDays(exportDataUrl);
-  const { quests, activeQuest, isLoading, error, startQuest, cancelQuest } = useQuestRunner({
+  const { quests, activeQuest, isLoading, error, startQuest, cancelQuest, clearDay } = useQuestRunner({
     apiBase: questsApiBase,
     onQuestComplete: () => {
       refreshExportDays();
@@ -133,10 +135,40 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
     }
   };
 
+  const runClearDay = async (dateOverride?: string) => {
+    const dateToClear = dateOverride ?? selectedDate;
+    if (!dateToClear) {
+      setActionError('Select a day first.');
+      return;
+    }
+
+    const confirmed = window.confirm(
+      `Clear analysis for ${formatDisplayDate(dateToClear)}? Conversation mood scores and the day summary will be removed so you can re-analyze.`,
+    );
+    if (!confirmed) {
+      return;
+    }
+
+    setActionError(null);
+    setIsClearing(true);
+    try {
+      await clearDay(dateToClear);
+      onQuestComplete?.();
+    } catch (clearError) {
+      setActionError(clearError instanceof Error ? clearError.message : 'Failed to clear day');
+    } finally {
+      setIsClearing(false);
+    }
+  };
+
   useImperativeHandle(ref, () => ({
     analyzeDay: async (date: string) => {
       setAnalyzeDate(date);
       await runQuest('analyze', date);
+    },
+    clearDay: async (date: string) => {
+      setAnalyzeDate(date);
+      await runClearDay(date);
     },
   }));
 
@@ -191,19 +223,23 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
         <DashboardButton
           type="button"
           variant="primary"
-          disabled={!selectedDate || isBusy || isStarting != null}
+          disabled={!selectedDate || isBusy || isStarting != null || isClearing}
           onClick={() => void runQuest('full')}
         >
           {isStarting === 'full' ? <DashboardSpinner /> : <Play className="h-4 w-4" />}
           Analyze selected day
         </DashboardButton>
-        <DashboardButton type="button" disabled={isBusy || isStarting != null} onClick={() => void runQuest('export')}>
+        <DashboardButton
+          type="button"
+          disabled={isBusy || isStarting != null || isClearing}
+          onClick={() => void runQuest('export')}
+        >
           {selectedDate ? 'Export this day' : 'Export all'}
         </DashboardButton>
         <DashboardButton
           type="button"
           variant="primary"
-          disabled={!selectedDate || isBusy || isStarting != null}
+          disabled={!selectedDate || isBusy || isStarting != null || isClearing}
           onClick={() => void runQuest('analyze')}
         >
           {isStarting === 'analyze' ? <DashboardSpinner /> : <Play className="h-4 w-4" />}
@@ -211,7 +247,15 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
         </DashboardButton>
         <DashboardButton
           type="button"
-          disabled={isBusy || isStarting != null}
+          disabled={!selectedDate || isBusy || isStarting != null || isClearing}
+          onClick={() => void runClearDay()}
+        >
+          {isClearing ? <DashboardSpinner /> : <Eraser className="h-4 w-4" />}
+          Clear selected day
+        </DashboardButton>
+        <DashboardButton
+          type="button"
+          disabled={isBusy || isStarting != null || isClearing}
           onClick={() => void runAnalyzeAll()}
         >
           Analyze all remaining

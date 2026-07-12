@@ -1,5 +1,9 @@
 import { useMemo, useState } from 'react';
-import { feelingHeightPercent, formatDisplayDate } from './utils';
+import {
+  feelingHeightPercent,
+  formatDisplayDate,
+  formatDisplayDateTime,
+} from './utils';
 import type { AnalysisDay, FeelingScore } from './types';
 
 type FeelingLineChartProps = {
@@ -13,12 +17,14 @@ type FeelingPoint = {
   title: string;
   feeling: FeelingScore | number;
   at: string;
+  timeMs: number;
 };
 
 const Y_TICKS = [-2, -1, 0, 1, 2] as const;
 const CHART_WIDTH = 720;
-const CHART_HEIGHT = 220;
-const PAD = { top: 16, right: 16, bottom: 36, left: 36 };
+const CHART_HEIGHT = 240;
+const PAD = { top: 16, right: 16, bottom: 48, left: 36 };
+const MIN_SPAN_MS = 60 * 60 * 1000;
 
 function buildPoints(days: AnalysisDay[]): FeelingPoint[] {
   const points: FeelingPoint[] = [];
@@ -30,25 +36,35 @@ function buildPoints(days: AnalysisDay[]): FeelingPoint[] {
         continue;
       }
 
+      const at =
+        conversation.firstMessageAt ||
+        conversation.lastMessageAt ||
+        `${day.date}T12:00:00`;
+      const timeMs = new Date(at).getTime();
+      if (Number.isNaN(timeMs)) {
+        continue;
+      }
+
       points.push({
         id: `${day.date}:${conversation.conversationId}`,
         date: day.date,
         title: conversation.title,
         feeling,
-        at: conversation.lastMessageAt || conversation.firstMessageAt || `${day.date}T12:00:00`,
+        at,
+        timeMs,
       });
     }
   }
 
-  return points.sort((left, right) => left.at.localeCompare(right.at));
+  return points.sort((left, right) => left.timeMs - right.timeMs || left.id.localeCompare(right.id));
 }
 
-function xForIndex(index: number, count: number): number {
-  if (count <= 1) {
-    return PAD.left + (CHART_WIDTH - PAD.left - PAD.right) / 2;
-  }
+function xForTime(timeMs: number, minMs: number, maxMs: number): number {
   const plotWidth = CHART_WIDTH - PAD.left - PAD.right;
-  return PAD.left + (index / (count - 1)) * plotWidth;
+  if (maxMs <= minMs) {
+    return PAD.left + plotWidth / 2;
+  }
+  return PAD.left + ((timeMs - minMs) / (maxMs - minMs)) * plotWidth;
 }
 
 function yForFeeling(feeling: number): number {
@@ -56,9 +72,62 @@ function yForFeeling(feeling: number): number {
   return PAD.top + plotHeight * (1 - feelingHeightPercent(feeling) / 100);
 }
 
+function buildTimeTicks(minMs: number, maxMs: number, points: FeelingPoint[]): number[] {
+  const span = Math.max(maxMs - minMs, MIN_SPAN_MS);
+  const dayMs = 24 * 60 * 60 * 1000;
+  const uniqueDays = new Set(points.map((point) => point.date));
+
+  if (uniqueDays.size > 1 && span >= dayMs) {
+    const ticks: number[] = [];
+    const start = new Date(minMs);
+    start.setHours(0, 0, 0, 0);
+    for (let cursor = start.getTime(); cursor <= maxMs + dayMs; cursor += dayMs) {
+      if (cursor >= minMs - dayMs / 4 && cursor <= maxMs + dayMs / 4) {
+        ticks.push(cursor);
+      }
+    }
+    if (ticks.length >= 2) {
+      return ticks;
+    }
+  }
+
+  const targetCount = Math.min(6, Math.max(points.length, 2));
+  const step = span / (targetCount - 1);
+  return Array.from({ length: targetCount }, (_, index) => minMs + index * step);
+}
+
+function formatAxisTick(timeMs: number, multiDay: boolean): string {
+  const date = new Date(timeMs);
+  if (multiDay) {
+    return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  }
+  return date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+}
+
 export default function FeelingLineChart({ days, onSelectDate }: FeelingLineChartProps) {
   const [hoverId, setHoverId] = useState<string | null>(null);
   const points = useMemo(() => buildPoints(days), [days]);
+
+  const { minMs, maxMs, multiDay, timeTicks } = useMemo(() => {
+    if (points.length === 0) {
+      return { minMs: 0, maxMs: 0, multiDay: false, timeTicks: [] as number[] };
+    }
+
+    const rawMin = points[0].timeMs;
+    const rawMax = points[points.length - 1].timeMs;
+    const span = Math.max(rawMax - rawMin, MIN_SPAN_MS);
+    const pad = span * 0.04;
+    const nextMin = rawMin - pad;
+    const nextMax = rawMin + span + pad;
+    const nextMultiDay = new Set(points.map((point) => point.date)).size > 1;
+
+    return {
+      minMs: nextMin,
+      maxMs: nextMax,
+      multiDay: nextMultiDay,
+      timeTicks: buildTimeTicks(nextMin, nextMax, points),
+    };
+  }, [points]);
 
   if (points.length === 0) {
     return (
@@ -71,19 +140,12 @@ export default function FeelingLineChart({ days, onSelectDate }: FeelingLineChar
   const linePath = points
     .map((point, index) => {
       const command = index === 0 ? 'M' : 'L';
-      return `${command} ${xForIndex(index, points.length)} ${yForFeeling(point.feeling)}`;
+      return `${command} ${xForTime(point.timeMs, minMs, maxMs)} ${yForFeeling(point.feeling)}`;
     })
     .join(' ');
 
   const zeroY = yForFeeling(0);
   const hovered = points.find((point) => point.id === hoverId) ?? null;
-  const dateTicks = points.filter((_, index) => {
-    if (points.length <= 8) {
-      return true;
-    }
-    const step = Math.ceil(points.length / 6);
-    return index % step === 0 || index === points.length - 1;
-  });
 
   return (
     <section className="rounded-xl border border-border-medium bg-surface-secondary p-5">
@@ -91,7 +153,8 @@ export default function FeelingLineChart({ days, onSelectDate }: FeelingLineChar
         <div>
           <h2 className="text-lg font-semibold text-text-primary">Mood by conversation</h2>
           <p className="text-sm text-text-secondary">
-            Feeling line across all analyzed chats (−2 to +2)
+            Each emotional chat plotted by timestamp (−2 to +2). Factual chats with no mood are
+            skipped.
           </p>
         </div>
         <span className="text-xs text-text-secondary">{points.length} conversations</span>
@@ -100,9 +163,9 @@ export default function FeelingLineChart({ days, onSelectDate }: FeelingLineChar
       <div className="w-full overflow-x-auto">
         <svg
           viewBox={`0 0 ${CHART_WIDTH} ${CHART_HEIGHT}`}
-          className="h-56 w-full min-w-[28rem]"
+          className="h-60 w-full min-w-[28rem]"
           role="img"
-          aria-label="Feeling score line chart for all conversations"
+          aria-label="Feeling score line chart for conversations over time"
         >
           {Y_TICKS.map((tick) => {
             const y = yForFeeling(tick);
@@ -140,8 +203,8 @@ export default function FeelingLineChart({ days, onSelectDate }: FeelingLineChar
 
           <path d={linePath} fill="none" className="stroke-primary" strokeWidth={2.5} />
 
-          {points.map((point, index) => {
-            const x = xForIndex(index, points.length);
+          {points.map((point) => {
+            const x = xForTime(point.timeMs, minMs, maxMs);
             const y = yForFeeling(point.feeling);
             const isHovered = hoverId === point.id;
             return (
@@ -165,27 +228,35 @@ export default function FeelingLineChart({ days, onSelectDate }: FeelingLineChar
                 >
                   <title>
                     {point.title} · {point.feeling > 0 ? `+${point.feeling}` : point.feeling} ·{' '}
-                    {point.date}
+                    {formatDisplayDateTime(point.at)}
                   </title>
                 </circle>
               </g>
             );
           })}
 
-          {dateTicks.map((point) => {
-            const index = points.findIndex((item) => item.id === point.id);
-            return (
-              <text
-                key={`tick-${point.id}`}
-                x={xForIndex(index, points.length)}
-                y={CHART_HEIGHT - 10}
-                textAnchor="middle"
-                className="fill-text-secondary text-[9px]"
-              >
-                {point.date.slice(5)}
-              </text>
-            );
-          })}
+          {timeTicks.map((tickMs) => (
+            <text
+              key={`tick-${tickMs}`}
+              x={xForTime(tickMs, minMs, maxMs)}
+              y={CHART_HEIGHT - 18}
+              textAnchor="middle"
+              className="fill-text-secondary text-[9px]"
+            >
+              {formatAxisTick(tickMs, multiDay)}
+            </text>
+          ))}
+
+          {!multiDay && points.length > 0 ? (
+            <text
+              x={(PAD.left + CHART_WIDTH - PAD.right) / 2}
+              y={CHART_HEIGHT - 4}
+              textAnchor="middle"
+              className="fill-text-secondary text-[9px]"
+            >
+              {formatDisplayDate(points[0].date)}
+            </text>
+          ) : null}
         </svg>
       </div>
 
@@ -195,11 +266,11 @@ export default function FeelingLineChart({ days, onSelectDate }: FeelingLineChar
           {' · '}
           {hovered.feeling > 0 ? `+${hovered.feeling}` : hovered.feeling}
           {' · '}
-          {formatDisplayDate(hovered.date)}
+          {formatDisplayDateTime(hovered.at)}
         </p>
       ) : (
         <p className="mt-2 text-sm text-text-secondary">
-          Hover a point for the conversation title. Click to select that day.
+          Hover a point for title and timestamp. Click to select that day.
         </p>
       )}
     </section>

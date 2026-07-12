@@ -221,6 +221,14 @@ export default function AnalyticsDashboard({
                       }
                     : undefined
                 }
+                onClearDay={
+                  enableQuests
+                    ? (date) => {
+                        setSelectedDate(date);
+                        void questPanelRef.current?.clearDay(date);
+                      }
+                    : undefined
+                }
               />
             ) : null}
           </>

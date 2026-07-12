@@ -8,19 +8,36 @@ type FeelingTimelineProps = {
   onSelectDate: (date: string) => void;
 };
 
+function dayHasAnalysis(day: AnalysisDay): boolean {
+  if (day.feelingStats || day.daySummary != null) {
+    return true;
+  }
+  return (day.conversations ?? []).some((conversation) => conversation.analysis != null);
+}
+
+function dayMoodValue(day: AnalysisDay): number {
+  if (typeof day.daySummary?.feeling === 'number') {
+    return day.daySummary.feeling;
+  }
+  if (day.feelingStats?.average != null) {
+    return day.feelingStats.average;
+  }
+  return 0;
+}
+
 export default function FeelingTimeline({
   days,
   selectedDate,
   onSelectDate,
 }: FeelingTimelineProps) {
   const chartDays = [...(days ?? [])]
-    .filter((day) => day.feelingStats || day.daySummary?.feeling != null)
+    .filter(dayHasAnalysis)
     .sort((left, right) => left.date.localeCompare(right.date));
 
   if (chartDays.length === 0) {
     return (
       <div className="rounded-xl border border-border-medium bg-surface-secondary p-6 text-sm text-text-secondary">
-        No feeling scores yet. Run the analyzer to populate mood data.
+        No analyzed days yet. Run the analyzer to populate mood data.
       </div>
     );
   }
@@ -30,15 +47,18 @@ export default function FeelingTimeline({
       <div className="mb-4 flex items-center justify-between gap-3">
         <div>
           <h2 className="text-lg font-semibold text-text-primary">Mood by day</h2>
-          <p className="text-sm text-text-secondary">Feeling scale from -2 to +2</p>
+          <p className="text-sm text-text-secondary">
+            Feeling scale from −2 to +2. Days with no emotion score show as neutral (0).
+          </p>
         </div>
       </div>
 
       <div className="flex h-48 items-end gap-2 overflow-x-auto pb-2">
         {chartDays.map((day) => {
-          const feelingValue =
-            day.daySummary?.feeling ?? day.feelingStats?.average ?? 0;
+          const feelingValue = dayMoodValue(day);
           const isSelected = selectedDate === day.date;
+          const isNeutralFallback =
+            typeof day.daySummary?.feeling !== 'number' && day.feelingStats == null;
 
           return (
             <button
@@ -52,9 +72,15 @@ export default function FeelingTimeline({
             >
               <div className="flex h-32 w-full items-end justify-center">
                 <div
-                  className={`w-8 rounded-t-md transition-all ${feelingBarClass(feelingValue)}`}
+                  className={`w-8 rounded-t-md transition-all ${feelingBarClass(feelingValue)} ${
+                    isNeutralFallback ? 'opacity-60' : ''
+                  }`}
                   style={{ height: `${Math.max(feelingHeightPercent(feelingValue), 8)}%` }}
-                  title={String(feelingValue)}
+                  title={
+                    isNeutralFallback
+                      ? '0 · neutral (no emotion scored)'
+                      : String(feelingValue)
+                  }
                 />
               </div>
               <span className="text-[11px] font-medium text-text-secondary">
