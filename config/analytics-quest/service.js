@@ -4,6 +4,7 @@ const { spawn } = require('child_process');
 const { randomUUID } = require('crypto');
 
 const QUEST_TYPES = new Set(['export', 'analyze', 'full']);
+const SAFE_USER_ID = /^[a-fA-F0-9]{24}$|^[0-9a-fA-F-]{36}$|^[a-zA-Z0-9_-]{1,128}$/;
 
 function createAnalyticsQuestService(repoRoot) {
   const analysisDir = path.join(repoRoot, 'analysis');
@@ -17,6 +18,37 @@ function createAnalyticsQuestService(repoRoot) {
 
   function ensureDirs() {
     fs.mkdirSync(questsDir, { recursive: true });
+  }
+
+  function normalizeUserId(userId) {
+    if (typeof userId !== 'string') {
+      return null;
+    }
+    const trimmed = userId.trim();
+    if (!trimmed || !SAFE_USER_ID.test(trimmed)) {
+      return null;
+    }
+    return trimmed;
+  }
+
+  function userDataDir(userId) {
+    const safeUserId = normalizeUserId(userId);
+    if (!safeUserId) {
+      return analysisDir;
+    }
+    return path.join(analysisDir, 'users', safeUserId);
+  }
+
+  function userExportPath(userId) {
+    return path.join(userDataDir(userId), 'chats-by-day.json');
+  }
+
+  function userAnalysisPath(userId) {
+    return path.join(userDataDir(userId), 'chat-analysis.json');
+  }
+
+  function relativeFromRepo(absolutePath) {
+    return path.relative(repoRoot, absolutePath);
   }
 
   function readIndex() {
@@ -132,7 +164,8 @@ function createAnalyticsQuestService(repoRoot) {
           saveQuestRecord(quest);
         }
 
-        const exportArgs = ['--markdown'];
+        const exportPath = userExportPath(quest.user);
+        const exportArgs = ['--markdown', '--output', exportPath];
         if (quest.timezone) {
           exportArgs.push('--timezone', quest.timezone);
         }
@@ -146,7 +179,9 @@ function createAnalyticsQuestService(repoRoot) {
       }
 
       if (needsAnalyze) {
-        const analyzeArgs = [];
+        const exportPath = userExportPath(quest.user);
+        const analysisPath = userAnalysisPath(quest.user);
+        const analyzeArgs = ['--input', exportPath, '--output', analysisPath];
         if (quest.model) {
           analyzeArgs.push('--model', quest.model);
         }
@@ -159,8 +194,8 @@ function createAnalyticsQuestService(repoRoot) {
       quest.status = 'completed';
       quest.completedAt = new Date().toISOString();
       quest.outputs = {
-        export: path.join('analysis', 'chats-by-day.json'),
-        analysis: path.join('analysis', 'chat-analysis.json'),
+        export: relativeFromRepo(userExportPath(quest.user)),
+        analysis: relativeFromRepo(userAnalysisPath(quest.user)),
       };
       saveQuestRecord(quest);
     } catch (error) {
@@ -187,6 +222,9 @@ function createAnalyticsQuestService(repoRoot) {
     const questDate =
       typeof payload?.date === 'string' && payload.date.trim() ? payload.date.trim() : null;
 
+    const userId =
+      typeof payload?.user === 'string' && payload.user.trim() ? payload.user.trim() : null;
+
     const quest = {
       id: randomUUID(),
       type,
@@ -197,6 +235,7 @@ function createAnalyticsQuestService(repoRoot) {
       model: payload?.model || process.env.CHAT_ANALYSIS_MODEL || 'openai/gpt-4o-mini',
       timezone: payload?.timezone || process.env.TZ || 'Australia/Sydney',
       date: questDate,
+      user: userId,
       steps:
         type === 'export'
           ? [{ name: 'export', status: 'queued' }]
@@ -222,15 +261,31 @@ function createAnalyticsQuestService(repoRoot) {
     return readIndex().find((quest) => quest.id === id) || null;
   }
 
-  function listQuests() {
-    return readIndex();
+  function listQuests(userId) {
+    const quests = readIndex();
+    const safeUserId = normalizeUserId(userId);
+    if (!safeUserId) {
+      return quests;
+    }
+    return quests.filter((quest) => quest.user === safeUserId);
   }
 
-  function getActiveQuest() {
+  function getActiveQuest(userId) {
+    const safeUserId = normalizeUserId(userId);
     if (activeQuest) {
-      return activeQuest;
+      if (!safeUserId || activeQuest.user === safeUserId) {
+        return activeQuest;
+      }
+      return null;
     }
-    return readIndex().find((quest) => quest.status === 'running' || quest.status === 'queued') || null;
+    return (
+      readIndex().find((quest) => {
+        if (quest.status !== 'running' && quest.status !== 'queued') {
+          return false;
+        }
+        return !safeUserId || quest.user === safeUserId;
+      }) || null
+    );
   }
 
   function cancelActiveQuest() {
@@ -247,6 +302,174 @@ function createAnalyticsQuestService(repoRoot) {
     }
     activeProcess = null;
     return true;
+  }
+
+  function emptyExportPayload() {
+    return {
+      exportedAt: null,
+      timezone: process.env.TZ || 'Australia/Sydney',
+      stats: { days: 0, conversations: 0, messages: 0 },
+      days: [],
+    };
+  }
+
+  function emptyAnalysisPayload() {
+    return {
+      analyzedAt: null,
+      model: null,
+      stats: {
+        conversationSegments: 0,
+        analyzedSegments: 0,
+        failedSegments: 0,
+        daySummaries: 0,
+      },
+      feelingStats: null,
+      days: [],
+    };
+  }
+
+  function filterExportByUser(payload, userId) {
+    const days = [];
+    let conversations = 0;
+    let messages = 0;
+
+    for (const day of payload.days || []) {
+      const filtered = (day.conversations || []).filter(
+        (conversation) => conversation.user === userId,
+      );
+      if (filtered.length === 0) {
+        continue;
+      }
+
+      const messageCount = filtered.reduce(
+        (total, conversation) => total + (conversation.messages?.length || 0),
+        0,
+      );
+      conversations += filtered.length;
+      messages += messageCount;
+      days.push({
+        ...day,
+        conversations: filtered,
+        conversationCount: filtered.length,
+        messageCount,
+      });
+    }
+
+    return {
+      ...payload,
+      stats: {
+        days: days.length,
+        conversations,
+        messages,
+      },
+      days,
+    };
+  }
+
+  function filterAnalysisByUser(payload, userId, allowedConversationIds) {
+    const allowed =
+      allowedConversationIds instanceof Set
+        ? allowedConversationIds
+        : new Set(allowedConversationIds || []);
+
+    const days = [];
+
+    for (const day of payload.days || []) {
+      const filtered = (day.conversations || []).filter((conversation) => {
+        if (conversation.user === userId) {
+          return true;
+        }
+        return allowed.has(conversation.conversationId);
+      });
+      if (filtered.length === 0) {
+        continue;
+      }
+
+      days.push({
+        ...day,
+        conversations: filtered,
+        conversationCount: filtered.length,
+        daySummary: null,
+        daySummaryError: null,
+        daySummaryUsage: null,
+        feelingStats: null,
+      });
+    }
+
+    const output = {
+      ...payload,
+      days,
+      metaSummary: payload.metaSummary
+        ? {
+            ...payload.metaSummary,
+            summary: null,
+          }
+        : null,
+    };
+    recomputeAnalysisAggregates(output);
+    return output;
+  }
+
+  function writeUserJson(filePath, payload) {
+    fs.mkdirSync(path.dirname(filePath), { recursive: true });
+    fs.writeFileSync(filePath, `${JSON.stringify(payload, null, 2)}\n`, 'utf8');
+  }
+
+  function collectUserConversationIds(exportPayload) {
+    const ids = new Set();
+    for (const day of exportPayload.days || []) {
+      for (const conversation of day.conversations || []) {
+        if (conversation.conversationId) {
+          ids.add(conversation.conversationId);
+        }
+      }
+    }
+    return ids;
+  }
+
+  function readOrMigrateUserFile(userId, kind) {
+    const safeUserId = normalizeUserId(userId);
+    if (!safeUserId) {
+      return kind === 'export' ? emptyExportPayload() : emptyAnalysisPayload();
+    }
+
+    const userPath = kind === 'export' ? userExportPath(safeUserId) : userAnalysisPath(safeUserId);
+    if (fs.existsSync(userPath)) {
+      return JSON.parse(fs.readFileSync(userPath, 'utf8'));
+    }
+
+    const sharedName = kind === 'export' ? 'chats-by-day.json' : 'chat-analysis.json';
+    const sharedPath = path.join(analysisDir, sharedName);
+    if (!fs.existsSync(sharedPath)) {
+      return kind === 'export' ? emptyExportPayload() : emptyAnalysisPayload();
+    }
+
+    const shared = JSON.parse(fs.readFileSync(sharedPath, 'utf8'));
+    let filtered;
+    if (kind === 'export') {
+      filtered = filterExportByUser(shared, safeUserId);
+    } else {
+      const userExport = readOrMigrateUserFile(safeUserId, 'export');
+      filtered = filterAnalysisByUser(
+        shared,
+        safeUserId,
+        collectUserConversationIds(userExport),
+      );
+    }
+
+    if ((filtered.days || []).length > 0) {
+      writeUserJson(userPath, filtered);
+    }
+
+    return filtered;
+  }
+
+  function readUserExport(userId) {
+    return readOrMigrateUserFile(userId, 'export');
+  }
+
+  function readUserAnalysis(userId) {
+    return readOrMigrateUserFile(userId, 'analysis');
   }
 
   function computeFeelingStats(feelings) {
@@ -301,7 +524,7 @@ function createAnalyticsQuestService(repoRoot) {
     output.feelingStats = computeFeelingStats(allFeelings);
   }
 
-  function clearDayAnalysis(date) {
+  function clearDayAnalysis(date, userId) {
     if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
       throw new Error('Invalid date. Use YYYY-MM-DD.');
     }
@@ -310,7 +533,7 @@ function createAnalyticsQuestService(repoRoot) {
       throw new Error('Cannot clear a day while a quest is running.');
     }
 
-    const analysisPath = path.join(analysisDir, 'chat-analysis.json');
+    const analysisPath = userAnalysisPath(userId);
     if (!fs.existsSync(analysisPath)) {
       throw new Error('chat-analysis.json not found. Run analyze first.');
     }
@@ -363,6 +586,11 @@ function createAnalyticsQuestService(repoRoot) {
     getActiveQuest,
     cancelActiveQuest,
     clearDayAnalysis,
+    userExportPath,
+    userAnalysisPath,
+    normalizeUserId,
+    readUserExport,
+    readUserAnalysis,
   };
 }
 
@@ -433,7 +661,7 @@ function createAnalyticsQuestMiddleware(repoRoot) {
 
       if (url.pathname === '/api/quests/clear-day' && request.method === 'POST') {
         const payload = await readJsonBody(request);
-        const result = service.clearDayAnalysis(payload.date);
+        const result = service.clearDayAnalysis(payload.date, payload.user);
         sendJson(response, 200, result);
         return;
       }

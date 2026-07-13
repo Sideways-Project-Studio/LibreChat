@@ -1,4 +1,3 @@
-const fs = require('fs');
 const path = require('path');
 const express = require('express');
 const { requireJwtAuth } = require('~/server/middleware');
@@ -9,54 +8,54 @@ const {
 const router = express.Router();
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
-const analysisDir = path.join(repoRoot, 'analysis');
-const ALLOWED_FILES = new Set(['chat-analysis.json', 'chats-by-day.json']);
-
 const questService = createAnalyticsQuestService(repoRoot);
 
-function sendAnalysisFile(res, filename) {
-  if (!ALLOWED_FILES.has(filename)) {
-    res.status(404).json({ error: 'Not found' });
-    return;
+function requireUserId(req, res) {
+  const userId = req.user?.id ? String(req.user.id) : null;
+  if (!userId || !questService.normalizeUserId(userId)) {
+    res.status(401).json({ error: 'Authentication required' });
+    return null;
   }
-
-  const filePath = path.join(analysisDir, filename);
-  if (!fs.existsSync(filePath)) {
-    res.status(404).json({
-      error: `${filename} not found. Run export/analyze or upload a file in the Analytics panel.`,
-    });
-    return;
-  }
-
-  res.setHeader('Content-Type', 'application/json; charset=utf-8');
-  res.send(fs.readFileSync(filePath, 'utf8'));
+  return userId;
 }
 
 router.use(requireJwtAuth);
 
-router.get('/chat-analysis', (_req, res) => {
+router.get('/chat-analysis', (req, res) => {
   try {
-    sendAnalysisFile(res, 'chat-analysis.json');
+    const userId = requireUserId(req, res);
+    if (!userId) {
+      return;
+    }
+    res.status(200).json(questService.readUserAnalysis(userId));
   } catch (error) {
     console.error('[analytics] Failed to read chat-analysis.json', error);
     res.status(500).json({ error: 'Failed to read analysis file' });
   }
 });
 
-router.get('/chats-by-day', (_req, res) => {
+router.get('/chats-by-day', (req, res) => {
   try {
-    sendAnalysisFile(res, 'chats-by-day.json');
+    const userId = requireUserId(req, res);
+    if (!userId) {
+      return;
+    }
+    res.status(200).json(questService.readUserExport(userId));
   } catch (error) {
     console.error('[analytics] Failed to read chats-by-day.json', error);
     res.status(500).json({ error: 'Failed to read export file' });
   }
 });
 
-router.get('/quests', (_req, res) => {
+router.get('/quests', (req, res) => {
   try {
+    const userId = requireUserId(req, res);
+    if (!userId) {
+      return;
+    }
     res.status(200).json({
-      active: questService.getActiveQuest(),
-      quests: questService.listQuests(),
+      active: questService.getActiveQuest(userId),
+      quests: questService.listQuests(userId),
     });
   } catch (error) {
     console.error('[analytics] Failed to list quests', error);
@@ -66,7 +65,15 @@ router.get('/quests', (_req, res) => {
 
 router.post('/quests', (req, res) => {
   try {
-    const quest = questService.createQuest(req.body || {});
+    const userId = requireUserId(req, res);
+    if (!userId) {
+      return;
+    }
+
+    const quest = questService.createQuest({
+      ...(req.body || {}),
+      user: userId,
+    });
     res.status(202).json(quest);
   } catch (error) {
     console.error('[analytics] Failed to create quest', error);
@@ -74,9 +81,13 @@ router.post('/quests', (req, res) => {
   }
 });
 
-router.get('/quests/active', (_req, res) => {
+router.get('/quests/active', (req, res) => {
   try {
-    res.status(200).json(questService.getActiveQuest());
+    const userId = requireUserId(req, res);
+    if (!userId) {
+      return;
+    }
+    res.status(200).json(questService.getActiveQuest(userId));
   } catch (error) {
     console.error('[analytics] Failed to get active quest', error);
     res.status(500).json({ error: error.message || 'Failed to get active quest' });
@@ -94,7 +105,11 @@ router.post('/quests/active/cancel', (_req, res) => {
 
 router.post('/quests/clear-day', (req, res) => {
   try {
-    const result = questService.clearDayAnalysis(req.body?.date);
+    const userId = requireUserId(req, res);
+    if (!userId) {
+      return;
+    }
+    const result = questService.clearDayAnalysis(req.body?.date, userId);
     res.status(200).json(result);
   } catch (error) {
     console.error('[analytics] Failed to clear day analysis', error);
@@ -109,8 +124,12 @@ router.post('/quests/clear-day', (req, res) => {
 
 router.get('/quests/:id', (req, res) => {
   try {
+    const userId = requireUserId(req, res);
+    if (!userId) {
+      return;
+    }
     const quest = questService.getQuest(req.params.id);
-    if (!quest) {
+    if (!quest || quest.user !== userId) {
       res.status(404).json({ error: 'Quest not found' });
       return;
     }

@@ -193,20 +193,34 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
       <div className="mb-4 grid gap-3 md:grid-cols-2">
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-text-secondary">Day to analyze</span>
-          <select
-            value={analyzeDate}
-            onChange={(event) => setAnalyzeDate(event.target.value)}
-            className="rounded-lg border border-border-medium bg-black px-3 py-2 text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
-          >
-            <option value="" disabled>
-              Select a day…
-            </option>
-            {dates.map((date) => (
-              <option key={date} value={date}>
-                {formatDisplayDate(date)}
+          {dates.length > 0 ? (
+            <select
+              value={analyzeDate}
+              onChange={(event) => setAnalyzeDate(event.target.value)}
+              className="rounded-lg border border-border-medium bg-black px-3 py-2 text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="" disabled>
+                Select a day…
               </option>
-            ))}
-          </select>
+              {dates.map((date) => (
+                <option key={date} value={date}>
+                  {formatDisplayDate(date)}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              type="date"
+              value={analyzeDate}
+              onChange={(event) => setAnalyzeDate(event.target.value)}
+              className="rounded-lg border border-border-medium bg-black px-3 py-2 text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          )}
+          {dates.length === 0 ? (
+            <span className="text-xs text-text-secondary">
+              No exported days yet — click Export all first, or type a date.
+            </span>
+          ) : null}
         </label>
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-text-secondary">Model</span>

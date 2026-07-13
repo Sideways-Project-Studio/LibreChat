@@ -21,6 +21,7 @@ export type AnalyticsQuest = {
   model: string;
   timezone: string;
   date: string | null;
+  user: string | null;
   steps: QuestStep[];
   outputs: {
     export: string;
@@ -40,4 +41,5 @@ export type CreateQuestPayload = {
   model?: string;
   timezone?: string;
   date?: string | null;
+  user?: string | null;
 };

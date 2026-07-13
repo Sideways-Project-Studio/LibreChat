@@ -149,13 +149,21 @@ export default function AnalyticsDashboard({
           <div className="rounded-xl border border-border-destructive bg-surface-destructive/10 p-4 text-sm text-text-destructive">
             {error}
             <p className="mt-2 text-text-secondary">
-              Run export/analyze quests, or upload{' '}
-              <code className="rounded bg-surface-tertiary px-1">analysis/chat-analysis.json</code>.
+              Click <span className="font-medium text-text-primary">Export all</span> in the quest
+              runner, then analyze a day.
             </p>
           </div>
         ) : null}
 
-        {data ? (
+        {!isLoading && !error && (!data || (data.days?.length ?? 0) === 0) ? (
+          <div className="rounded-xl border border-border-medium bg-surface-secondary p-4 text-sm text-text-secondary">
+            No analysis for your account yet. Click{' '}
+            <span className="font-medium text-text-primary">Export all</span>, then pick a day and
+            analyze.
+          </div>
+        ) : null}
+
+        {data && (data.days?.length ?? 0) > 0 ? (
           <>
             <section className="grid gap-3 sm:grid-cols-2">
               <StatCard
