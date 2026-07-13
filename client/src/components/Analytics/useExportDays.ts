@@ -5,11 +5,17 @@ type ExportDaysResponse = {
   days?: Array<{ date: string }>;
 };
 
-export function useExportDays(dataUrl = '/data/chats-by-day.json') {
+export function useExportDays(dataUrl?: string) {
   const [dates, setDates] = useState<string[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(Boolean(dataUrl));
 
   const refresh = useCallback(async () => {
+    if (!dataUrl) {
+      setDates([]);
+      setIsLoading(false);
+      return;
+    }
+
     setIsLoading(true);
     try {
       const payload = await request.get<ExportDaysResponse>(dataUrl);

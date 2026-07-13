@@ -1,5 +1,4 @@
-import { useMemo, useRef, useState, type ChangeEvent } from 'react';
-import { BarChart3, RefreshCw, Upload } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
 import DayPanel from './DayPanel';
 import FeelingTimeline from './FeelingTimeline';
 import FeelingLineChart from './FeelingLineChart';
@@ -9,7 +8,8 @@ import QuestPanel, { type QuestPanelHandle } from './QuestPanel';
 import { DashboardButton, DashboardSpinner } from './ui';
 import { useAnalysisData } from './useAnalysisData';
 import { useChatExport } from './useChatExport';
-import { formatFeeling, formatTokenCount, formatUsd } from './utils';
+import { useExportDays } from './useExportDays';
+import { formatDisplayDate, formatFeeling, formatTokenCount, formatUsd } from './utils';
 import type { ChatAnalysisExport } from './types';
 
 export type AnalyticsDashboardProps = {
@@ -18,7 +18,6 @@ export type AnalyticsDashboardProps = {
   questsApiBase?: string;
   initialData?: ChatAnalysisExport;
   standalone?: boolean;
-  title?: string;
   enableQuests?: boolean;
 };
 
@@ -28,12 +27,10 @@ export default function AnalyticsDashboard({
   questsApiBase = '/api/quests',
   initialData,
   standalone = false,
-  title = 'Chat Analytics',
   enableQuests = false,
 }: AnalyticsDashboardProps) {
-  const fileInputRef = useRef<HTMLInputElement>(null);
   const questPanelRef = useRef<QuestPanelHandle>(null);
-  const { data, isLoading, error, sourceLabel, loadFromFile, reload } = useAnalysisData({
+  const { data, isLoading, error, reload } = useAnalysisData({
     dataUrl,
     initialData,
   });
@@ -42,6 +39,9 @@ export default function AnalyticsDashboard({
     isLoading: messagesLoading,
     refresh: refreshChatExport,
   } = useChatExport(exportDataUrl);
+  const { dates: exportDates, refresh: refreshExportDays } = useExportDays(
+    enableQuests ? exportDataUrl : undefined,
+  );
 
   const sortedDays = useMemo(
     () =>
@@ -51,17 +51,25 @@ export default function AnalyticsDashboard({
     [data],
   );
 
-  const [selectedDate, setSelectedDate] = useState<string | null>(null);
-  const activeDate = selectedDate ?? sortedDays[0]?.date ?? null;
-  const activeDay = sortedDays.find((day) => day.date === activeDate) ?? null;
+  const analysisDates = useMemo(() => sortedDays.map((day) => day.date), [sortedDays]);
+  const availableDates = useMemo(() => {
+    const dates = new Set([...exportDates, ...analysisDates]);
+    return [...dates].sort((left, right) => right.localeCompare(left));
+  }, [analysisDates, exportDates]);
 
-  const handleFileChange = async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) {
-      return;
-    }
-    await loadFromFile(file);
-    event.target.value = '';
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
+  const activeDate = selectedDate ?? availableDates[0] ?? analysisDates[0] ?? null;
+  const activeDay = sortedDays.find((day) => day.date === activeDate) ?? null;
+  const hasAnalysis = sortedDays.length > 0;
+
+  const refreshAll = () => {
+    void reload();
+    void refreshChatExport();
+    void refreshExportDays();
+  };
+
+  const selectDate = (date: string) => {
+    setSelectedDate(date);
   };
 
   return (
@@ -79,63 +87,75 @@ export default function AnalyticsDashboard({
             : 'flex w-full flex-col gap-4'
         }
       >
-        <header className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <div className="mb-1 flex items-center gap-2 text-text-secondary">
-              <BarChart3 className="h-4 w-4" aria-hidden="true" />
-              <span className="text-sm font-medium">
-                {standalone ? 'LibreChat Analytics v1' : title}
-              </span>
-            </div>
-            {standalone ? (
-              <>
-                <h1 className="text-3xl font-bold tracking-tight text-text-primary">{title}</h1>
-                <p className="mt-2 max-w-2xl text-sm text-text-secondary">
-                  Mood, topics, and usage insights from exported chat analysis.
-                </p>
-              </>
-            ) : (
-              <p className="text-sm text-text-secondary">
-                Mood, topics, and usage from your chat analysis.
-              </p>
-            )}
-            {sourceLabel ? (
-              <p className="mt-2 text-xs text-text-secondary">Source: {sourceLabel}</p>
-            ) : null}
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            {dataUrl ? (
-              <DashboardButton type="button" onClick={() => void reload()}>
-                <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                Reload
-              </DashboardButton>
-            ) : null}
-            <DashboardButton type="button" variant="primary" onClick={() => fileInputRef.current?.click()}>
-              <Upload className="h-4 w-4" aria-hidden="true" />
-              Load JSON
-            </DashboardButton>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="application/json,.json"
-              className="hidden"
-              onChange={(event) => void handleFileChange(event)}
-            />
-          </div>
-        </header>
-
         {enableQuests ? (
           <QuestPanel
             ref={questPanelRef}
-            focusDate={activeDate}
-            exportDataUrl={exportDataUrl}
             questsApiBase={questsApiBase}
-            onQuestComplete={() => {
-              void reload();
-              void refreshChatExport();
-            }}
+            onQuestComplete={refreshAll}
           />
+        ) : null}
+
+        {enableQuests ? (
+          <section className="rounded-xl border border-border-medium bg-surface-secondary p-4">
+            {availableDates.length > 0 ? (
+              <div className="flex flex-wrap items-end gap-2">
+                <label className="flex min-w-[12rem] flex-col gap-1 text-sm">
+                  <span className="text-text-secondary">Day</span>
+                  <select
+                    value={activeDate ?? ''}
+                    onChange={(event) => selectDate(event.target.value)}
+                    className="rounded-lg border border-border-medium bg-surface-primary px-3 py-2 text-text-primary focus:outline-none focus:ring-2 focus:ring-primary"
+                  >
+                    {availableDates.map((date) => (
+                      <option key={date} value={date}>
+                        {formatDisplayDate(date)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <DashboardButton
+                  type="button"
+                  variant="primary"
+                  disabled={!activeDate}
+                  onClick={() => {
+                    if (!activeDate) {
+                      return;
+                    }
+                    void questPanelRef.current?.analyzeDay(activeDate);
+                  }}
+                >
+                  Analyze this day
+                </DashboardButton>
+                {activeDay ? (
+                  <DashboardButton
+                    type="button"
+                    disabled={!activeDate}
+                    onClick={() => {
+                      if (!activeDate) {
+                        return;
+                      }
+                      void questPanelRef.current?.clearDay(activeDate);
+                    }}
+                  >
+                    Clear analysis
+                  </DashboardButton>
+                ) : null}
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                <p className="text-sm text-text-secondary">
+                  No exported chats yet. Export first, then analyze a day.
+                </p>
+                <DashboardButton
+                  type="button"
+                  variant="primary"
+                  onClick={() => void questPanelRef.current?.exportAll()}
+                >
+                  Export chats
+                </DashboardButton>
+              </div>
+            )}
+          </section>
         ) : null}
 
         {isLoading ? (
@@ -148,51 +168,45 @@ export default function AnalyticsDashboard({
         {error ? (
           <div className="rounded-xl border border-border-destructive bg-surface-destructive/10 p-4 text-sm text-text-destructive">
             {error}
-            <p className="mt-2 text-text-secondary">
-              Click <span className="font-medium text-text-primary">Export all</span> in the quest
-              runner, then analyze a day.
-            </p>
           </div>
         ) : null}
 
-        {!isLoading && !error && (!data || (data.days?.length ?? 0) === 0) ? (
+        {!isLoading && !error && !hasAnalysis && availableDates.length === 0 ? (
           <div className="rounded-xl border border-border-medium bg-surface-secondary p-4 text-sm text-text-secondary">
-            No analysis for your account yet. Click{' '}
-            <span className="font-medium text-text-primary">Export all</span>, then pick a day and
-            analyze.
+            No analysis yet. Export your chats, then analyze a day.
           </div>
         ) : null}
 
-        {data && (data.days?.length ?? 0) > 0 ? (
+        {hasAnalysis ? (
           <>
             <section className="grid gap-3 sm:grid-cols-2">
               <StatCard
                 label="Analyzed segments"
-                value={`${data.stats?.analyzedSegments ?? 0}/${data.stats?.conversationSegments ?? 0}`}
-                hint={`${data.stats?.daySummaries ?? 0} day summaries`}
+                value={`${data?.stats?.analyzedSegments ?? 0}/${data?.stats?.conversationSegments ?? 0}`}
+                hint={`${data?.stats?.daySummaries ?? 0} day summaries`}
               />
               <StatCard
                 label="Overall mood"
-                value={formatFeeling(data.feelingStats?.average)}
+                value={formatFeeling(data?.feelingStats?.average)}
                 hint={
-                  data.feelingStats
+                  data?.feelingStats
                     ? `range ${data.feelingStats.min} to ${data.feelingStats.max}`
                     : undefined
                 }
               />
               <StatCard
                 label="Analysis tokens"
-                value={formatTokenCount(data.metaSummary?.usage?.totalTokens)}
-                hint={`${formatTokenCount(data.metaSummary?.usage?.promptTokens)} prompt`}
+                value={formatTokenCount(data?.metaSummary?.usage?.totalTokens)}
+                hint={`${formatTokenCount(data?.metaSummary?.usage?.promptTokens)} prompt`}
               />
               <StatCard
                 label="Analysis cost"
-                value={formatUsd(data.metaSummary?.usage?.costUsd)}
-                hint={data.metaSummary?.model ? `model ${data.metaSummary.model}` : undefined}
+                value={formatUsd(data?.metaSummary?.usage?.costUsd)}
+                hint={data?.metaSummary?.model ? `model ${data.metaSummary.model}` : undefined}
               />
             </section>
 
-            {data.metaSummary?.summary ? (
+            {data?.metaSummary?.summary ? (
               <section className="rounded-xl border border-border-medium bg-surface-secondary p-4">
                 <div className="mb-3 flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-semibold text-text-primary">Period overview</h2>
@@ -208,12 +222,12 @@ export default function AnalyticsDashboard({
               </section>
             ) : null}
 
-            <FeelingLineChart days={sortedDays} onSelectDate={setSelectedDate} />
+            <FeelingLineChart days={sortedDays} onSelectDate={selectDate} />
 
             <FeelingTimeline
               days={sortedDays}
               selectedDate={activeDate}
-              onSelectDate={setSelectedDate}
+              onSelectDate={selectDate}
             />
 
             {activeDay ? (
@@ -221,23 +235,12 @@ export default function AnalyticsDashboard({
                 day={activeDay}
                 getMessages={getMessages}
                 messagesLoading={messagesLoading}
-                onAnalyzeDay={
-                  enableQuests
-                    ? (date) => {
-                        setSelectedDate(date);
-                        void questPanelRef.current?.analyzeDay(date);
-                      }
-                    : undefined
-                }
-                onClearDay={
-                  enableQuests
-                    ? (date) => {
-                        setSelectedDate(date);
-                        void questPanelRef.current?.clearDay(date);
-                      }
-                    : undefined
-                }
               />
+            ) : activeDate ? (
+              <div className="rounded-xl border border-border-medium bg-surface-secondary p-4 text-sm text-text-secondary">
+                {formatDisplayDate(activeDate)} has exported chats but no analysis yet. Click{' '}
+                <span className="font-medium text-text-primary">Analyze this day</span> above.
+              </div>
             ) : null}
           </>
         ) : null}
