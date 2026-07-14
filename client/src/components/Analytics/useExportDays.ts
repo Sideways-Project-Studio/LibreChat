@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { request } from 'librechat-data-provider';
 
-type ExportDaysResponse = {
-  days?: Array<{ date: string }>;
+type ChatDaysResponse = {
+  days?: Array<{ date: string; messageCount?: number }>;
 };
 
+/** Live days with chat history (Mongo), used for the analyze day picker. */
 export function useExportDays(dataUrl?: string) {
   const [dates, setDates] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(Boolean(dataUrl));
@@ -18,9 +19,10 @@ export function useExportDays(dataUrl?: string) {
 
     setIsLoading(true);
     try {
-      const payload = await request.get<ExportDaysResponse>(dataUrl);
+      const payload = await request.get<ChatDaysResponse>(dataUrl);
       const nextDates = (payload.days ?? [])
         .map((day) => day.date)
+        .filter((date): date is string => Boolean(date))
         .sort((left, right) => right.localeCompare(left));
       setDates(nextDates);
     } catch {

@@ -1,5 +1,6 @@
 const path = require('path');
 const express = require('express');
+const mongoose = require('mongoose');
 const { requireJwtAuth } = require('~/server/middleware');
 const {
   createAnalyticsQuestService,
@@ -9,6 +10,7 @@ const router = express.Router();
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
 const questService = createAnalyticsQuestService(repoRoot);
+const DEFAULT_TIMEZONE = process.env.TZ || 'Australia/Sydney';
 
 function requireUserId(req, res) {
   const userId = req.user?.id ? String(req.user.id) : null;
@@ -17,6 +19,13 @@ function requireUserId(req, res) {
     return null;
   }
   return userId;
+}
+
+function resolveTimezone(value) {
+  if (typeof value !== 'string' || !value.trim()) {
+    return DEFAULT_TIMEZONE;
+  }
+  return value.trim();
 }
 
 router.use(requireJwtAuth);
@@ -44,6 +53,69 @@ router.get('/chats-by-day', (req, res) => {
   } catch (error) {
     console.error('[analytics] Failed to read chats-by-day.json', error);
     res.status(500).json({ error: 'Failed to read export file' });
+  }
+});
+
+/**
+ * Live chat days from Mongo — not the stale export file.
+ * Powers the analytics day picker so recent history shows without a manual export.
+ */
+router.get('/chat-days', async (req, res) => {
+  try {
+    const userId = requireUserId(req, res);
+    if (!userId) {
+      return;
+    }
+
+    const Message = mongoose.models.Message;
+    if (!Message) {
+      res.status(503).json({ error: 'Message model is not ready' });
+      return;
+    }
+
+    const timezone = resolveTimezone(req.query.timezone);
+    const days = await Message.aggregate([
+      {
+        $match: {
+          user: userId,
+          isTemporary: { $ne: true },
+        },
+      },
+      {
+        $group: {
+          _id: {
+            $dateToString: {
+              format: '%Y-%m-%d',
+              date: '$createdAt',
+              timezone,
+            },
+          },
+          messageCount: { $sum: 1 },
+        },
+      },
+      {
+        $match: {
+          _id: { $ne: null },
+        },
+      },
+      {
+        $sort: {
+          _id: -1,
+        },
+      },
+      {
+        $project: {
+          _id: 0,
+          date: '$_id',
+          messageCount: 1,
+        },
+      },
+    ]);
+
+    res.status(200).json({ timezone, days });
+  } catch (error) {
+    console.error('[analytics] Failed to list chat days', error);
+    res.status(500).json({ error: error.message || 'Failed to list chat days' });
   }
 });
 

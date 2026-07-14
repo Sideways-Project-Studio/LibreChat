@@ -15,6 +15,7 @@ import type { ChatAnalysisExport } from './types';
 export type AnalyticsDashboardProps = {
   dataUrl?: string;
   exportDataUrl?: string;
+  chatDaysUrl?: string;
   questsApiBase?: string;
   initialData?: ChatAnalysisExport;
   standalone?: boolean;
@@ -24,6 +25,7 @@ export type AnalyticsDashboardProps = {
 export default function AnalyticsDashboard({
   dataUrl,
   exportDataUrl = '/data/chats-by-day.json',
+  chatDaysUrl = '/api/analytics/chat-days',
   questsApiBase = '/api/quests',
   initialData,
   standalone = false,
@@ -39,9 +41,11 @@ export default function AnalyticsDashboard({
     isLoading: messagesLoading,
     refresh: refreshChatExport,
   } = useChatExport(exportDataUrl);
-  const { dates: exportDates, refresh: refreshExportDays } = useExportDays(
-    enableQuests ? exportDataUrl : undefined,
-  );
+  const {
+    dates: chatDates,
+    isLoading: chatDaysLoading,
+    refresh: refreshChatDays,
+  } = useExportDays(enableQuests ? chatDaysUrl : undefined);
 
   const sortedDays = useMemo(
     () =>
@@ -53,9 +57,9 @@ export default function AnalyticsDashboard({
 
   const analysisDates = useMemo(() => sortedDays.map((day) => day.date), [sortedDays]);
   const availableDates = useMemo(() => {
-    const dates = new Set([...exportDates, ...analysisDates]);
+    const dates = new Set([...chatDates, ...analysisDates]);
     return [...dates].sort((left, right) => right.localeCompare(left));
-  }, [analysisDates, exportDates]);
+  }, [analysisDates, chatDates]);
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const activeDate = selectedDate ?? availableDates[0] ?? analysisDates[0] ?? null;
@@ -65,7 +69,7 @@ export default function AnalyticsDashboard({
   const refreshAll = () => {
     void reload();
     void refreshChatExport();
-    void refreshExportDays();
+    void refreshChatDays();
   };
 
   const selectDate = (date: string) => {
@@ -97,7 +101,12 @@ export default function AnalyticsDashboard({
 
         {enableQuests ? (
           <section className="rounded-xl border border-border-medium bg-surface-secondary p-4">
-            {availableDates.length > 0 ? (
+            {chatDaysLoading && availableDates.length === 0 ? (
+              <div className="flex items-center gap-2 text-sm text-text-secondary">
+                <DashboardSpinner />
+                Checking chat history...
+              </div>
+            ) : availableDates.length > 0 ? (
               <div className="flex flex-wrap items-end gap-2">
                 <label className="flex min-w-[12rem] flex-col gap-1 text-sm">
                   <span className="text-text-secondary">Day</span>
@@ -109,6 +118,7 @@ export default function AnalyticsDashboard({
                     {availableDates.map((date) => (
                       <option key={date} value={date}>
                         {formatDisplayDate(date)}
+                        {analysisDates.includes(date) ? '' : ' · not analyzed'}
                       </option>
                     ))}
                   </select>
@@ -140,18 +150,17 @@ export default function AnalyticsDashboard({
                     Clear analysis
                   </DashboardButton>
                 ) : null}
+                <DashboardButton type="button" onClick={() => void refreshChatDays()}>
+                  Refresh days
+                </DashboardButton>
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
                 <p className="text-sm text-text-secondary">
-                  No exported chats yet. Export first, then analyze a day.
+                  No chat history found for your account yet.
                 </p>
-                <DashboardButton
-                  type="button"
-                  variant="primary"
-                  onClick={() => void questPanelRef.current?.exportAll()}
-                >
-                  Export chats
+                <DashboardButton type="button" onClick={() => void refreshChatDays()}>
+                  Refresh days
                 </DashboardButton>
               </div>
             )}
@@ -173,7 +182,7 @@ export default function AnalyticsDashboard({
 
         {!isLoading && !error && !hasAnalysis && availableDates.length === 0 ? (
           <div className="rounded-xl border border-border-medium bg-surface-secondary p-4 text-sm text-text-secondary">
-            No analysis yet. Export your chats, then analyze a day.
+            No analysis yet. Once you have chats, pick a day above and analyze.
           </div>
         ) : null}
 
