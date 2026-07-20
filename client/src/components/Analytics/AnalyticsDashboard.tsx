@@ -146,19 +146,7 @@ export default function AnalyticsDashboard({
                 >
                   Analyze today
                 </DashboardButton>
-                <DashboardButton
-                  type="button"
-                  disabled={!activeDate}
-                  onClick={() => {
-                    if (!activeDate) {
-                      return;
-                    }
-                    void questPanelRef.current?.analyzeDay(activeDate);
-                  }}
-                >
-                  Analyze this day
-                </DashboardButton>
-                {activeDay ? (
+                {devMode && activeDay ? (
                   <DashboardButton
                     type="button"
                     disabled={!activeDate}
@@ -172,9 +160,11 @@ export default function AnalyticsDashboard({
                     Clear analysis
                   </DashboardButton>
                 ) : null}
-                <DashboardButton type="button" onClick={() => void refreshChatDays()}>
-                  Refresh days
-                </DashboardButton>
+                {devMode ? (
+                  <DashboardButton type="button" onClick={() => void refreshChatDays()}>
+                    Refresh days
+                  </DashboardButton>
+                ) : null}
               </div>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
@@ -190,9 +180,11 @@ export default function AnalyticsDashboard({
                 >
                   Analyze today
                 </DashboardButton>
-                <DashboardButton type="button" onClick={() => void refreshChatDays()}>
-                  Refresh days
-                </DashboardButton>
+                {devMode ? (
+                  <DashboardButton type="button" onClick={() => void refreshChatDays()}>
+                    Refresh days
+                  </DashboardButton>
+                ) : null}
               </div>
             )}
           </section>
@@ -213,7 +205,7 @@ export default function AnalyticsDashboard({
 
         {!isLoading && !error && !hasAnalysis && availableDates.length === 0 ? (
           <div className="rounded-xl border border-border-medium bg-surface-secondary p-4 text-sm text-text-secondary">
-            No analysis yet. Once you have chats, pick a day above and analyze.
+            No analysis yet. Once you have chats, click Analyze today.
           </div>
         ) : null}
 
@@ -280,8 +272,13 @@ export default function AnalyticsDashboard({
               />
             ) : activeDate ? (
               <div className="rounded-xl border border-border-medium bg-surface-secondary p-4 text-sm text-text-secondary">
-                {formatDisplayDate(activeDate)} has exported chats but no analysis yet. Click{' '}
-                <span className="font-medium text-text-primary">Analyze this day</span> above.
+                {formatDisplayDate(activeDate)} has exported chats but no analysis yet.
+                {activeDate === today ? (
+                  <>
+                    {' '}
+                    Click <span className="font-medium text-text-primary">Analyze today</span> above.
+                  </>
+                ) : null}
               </div>
             ) : null}
           </>
