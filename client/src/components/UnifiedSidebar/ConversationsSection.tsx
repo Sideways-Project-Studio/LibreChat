@@ -12,6 +12,7 @@ import {
   useLocalStorage,
   useNavScrolling,
 } from '~/hooks';
+import { isSidebarMenuHidden, SIDEBAR_MENU_IDS } from '~/hooks/Nav/sidebarMenus';
 import { useConversationsInfiniteQuery, useTitleGeneration } from '~/data-provider';
 import { Conversations } from '~/components/Conversations';
 import ProjectsSection from '~/components/Conversations/ProjectsSection';
@@ -24,6 +25,8 @@ const ConversationsSection = memo(() => {
   const localize = useLocalize();
   const isSmallScreen = useMediaQuery('(max-width: 768px)');
   const setSidebarExpanded = useSetRecoilState(store.sidebarExpanded);
+  const hiddenMenus = useRecoilValue(store.sidebarHiddenMenus);
+  const advancedFeatures = useRecoilValue(store.sidebarAdvancedFeatures);
   const { isAuthenticated } = useAuthContext();
   useTitleGeneration(isAuthenticated);
 
@@ -36,12 +39,22 @@ const ConversationsSection = memo(() => {
     permission: Permissions.USE,
   });
 
+  const showBookmarkNav =
+    hasAccessToBookmarks &&
+    !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.bookmarks, advancedFeatures);
+
   const search = useRecoilValue(store.search);
+
+  useEffect(() => {
+    if (!showBookmarkNav && tags.length > 0) {
+      setTags([]);
+    }
+  }, [showBookmarkNav, tags.length]);
 
   const { data, fetchNextPage, isFetchingNextPage, isLoading, isFetching } =
     useConversationsInfiniteQuery(
       {
-        tags: tags.length === 0 ? undefined : tags,
+        tags: !showBookmarkNav || tags.length === 0 ? undefined : tags,
         search: search.debouncedQuery || undefined,
       },
       {
@@ -110,7 +123,7 @@ const ConversationsSection = memo(() => {
       aria-label={localize('com_ui_chat_history')}
     >
       <div className="flex items-center gap-0.5 px-3">
-        {hasAccessToBookmarks && (
+        {showBookmarkNav && (
           <Suspense fallback={null}>
             <BookmarkNav tags={tags} setTags={setTags} />
           </Suspense>

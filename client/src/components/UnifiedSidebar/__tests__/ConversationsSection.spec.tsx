@@ -32,6 +32,11 @@ jest.mock('~/store', () => {
     __esModule: true,
     default: {
       sidebarExpanded: recoilAtom({ key: 'mock-cs-sidebarExpanded', default: false }),
+      sidebarHiddenMenus: recoilAtom({ key: 'mock-cs-sidebarHiddenMenus', default: {} }),
+      sidebarAdvancedFeatures: recoilAtom({
+        key: 'mock-cs-sidebarAdvancedFeatures',
+        default: true,
+      }),
       search: recoilAtom({
         key: 'mock-cs-search',
         default: { query: '', debouncedQuery: '', enabled: false, isTyping: false },

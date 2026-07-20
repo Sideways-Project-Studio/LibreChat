@@ -9,6 +9,7 @@ import { OpenSidebar, PresetsMenu } from './Menus';
 import BookmarkMenu from './Menus/BookmarkMenu';
 import { TemporaryChat } from './TemporaryChat';
 import AddMultiConvo from './AddMultiConvo';
+import { isSidebarMenuHidden, SIDEBAR_MENU_IDS } from '~/hooks/Nav/sidebarMenus';
 import { useHasAccess } from '~/hooks';
 import { cn } from '~/utils';
 import store from '~/store';
@@ -18,6 +19,8 @@ const defaultInterface = getConfigDefaults().interface;
 function Header() {
   const { data: startupConfig } = useGetStartupConfig();
   const navVisible = useRecoilValue(store.sidebarExpanded);
+  const hiddenMenus = useRecoilValue(store.sidebarHiddenMenus);
+  const advancedFeatures = useRecoilValue(store.sidebarAdvancedFeatures);
 
   const interfaceConfig = useMemo(
     () => startupConfig?.interface ?? defaultInterface,
@@ -28,6 +31,10 @@ function Header() {
     permissionType: PermissionTypes.BOOKMARKS,
     permission: Permissions.USE,
   });
+
+  const showBookmarks =
+    hasAccessToBookmarks &&
+    !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.bookmarks, advancedFeatures);
 
   const hasAccessToMultiConvo = useHasAccess({
     permissionType: PermissionTypes.MULTI_CONVO,
@@ -54,7 +61,7 @@ function Header() {
               )}
             >
               {interfaceConfig.presets === true && interfaceConfig.modelSelect && <PresetsMenu />}
-              {hasAccessToBookmarks === true && <BookmarkMenu />}
+              {showBookmarks && <BookmarkMenu />}
               {hasAccessToMultiConvo === true && <AddMultiConvo />}
               {isSmallScreen && (
                 <>
