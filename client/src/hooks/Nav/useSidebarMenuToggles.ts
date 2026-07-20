@@ -111,47 +111,47 @@ export default function useSidebarMenuToggles() {
     return [
       {
         id: SIDEBAR_MENU_IDS.agentBuilder,
-        labelKey: 'com_nav_sidebar_hide_agent_builder',
+        labelKey: 'com_nav_sidebar_show_agent_builder',
         available: agentBuilderAvailable,
       },
       {
         id: SIDEBAR_MENU_IDS.skills,
-        labelKey: 'com_nav_sidebar_hide_skills',
+        labelKey: 'com_nav_sidebar_show_skills',
         available: skillsAvailable,
       },
       {
         id: SIDEBAR_MENU_IDS.prompts,
-        labelKey: 'com_nav_sidebar_hide_prompts',
+        labelKey: 'com_nav_sidebar_show_prompts',
         available: hasAccessToPrompts,
       },
       {
         id: SIDEBAR_MENU_IDS.memories,
-        labelKey: 'com_nav_sidebar_hide_memories',
+        labelKey: 'com_nav_sidebar_show_memories',
         available: memoriesAvailable,
       },
       {
         id: SIDEBAR_MENU_IDS.bookmarks,
-        labelKey: 'com_nav_sidebar_hide_bookmarks',
+        labelKey: 'com_nav_sidebar_show_bookmarks',
         available: hasAccessToBookmarks,
       },
       {
         id: SIDEBAR_MENU_IDS.files,
-        labelKey: 'com_nav_sidebar_hide_files',
+        labelKey: 'com_nav_sidebar_show_files',
         available: true,
       },
       {
         id: SIDEBAR_MENU_IDS.parameters,
-        labelKey: 'com_nav_sidebar_hide_parameters',
+        labelKey: 'com_nav_sidebar_show_parameters',
         available: parametersAvailable,
       },
       {
         id: SIDEBAR_MENU_IDS.mcp,
-        labelKey: 'com_nav_sidebar_hide_mcp',
+        labelKey: 'com_nav_sidebar_show_mcp',
         available: mcpSidebarAvailable,
       },
       {
         id: SIDEBAR_MENU_IDS.analytics,
-        labelKey: 'com_nav_sidebar_hide_analytics',
+        labelKey: 'com_nav_sidebar_show_analytics',
         available: true,
       },
     ];

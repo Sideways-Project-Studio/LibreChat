@@ -46,14 +46,14 @@ function SidebarSettingsMenu() {
         <div className="max-h-[60vh] overflow-y-auto py-1">
           {analyticsToggle && (
             <div className="flex items-center justify-between gap-3 px-3 py-2">
-              <span id="sidebar-hide-analytics-label" className="text-sm">
+              <span id="sidebar-show-analytics-label" className="text-sm">
                 {localize(analyticsToggle.labelKey)}
               </span>
               <Switch
-                checked={isSidebarMenuHidden(hiddenMenus, analyticsToggle.id, true)}
-                onCheckedChange={(checked) => handleToggleChange(analyticsToggle.id, checked)}
-                aria-labelledby="sidebar-hide-analytics-label"
-                data-testid="sidebar-hide-analytics-toggle"
+                checked={!isSidebarMenuHidden(hiddenMenus, analyticsToggle.id, true)}
+                onCheckedChange={(checked) => handleToggleChange(analyticsToggle.id, !checked)}
+                aria-labelledby="sidebar-show-analytics-label"
+                data-testid="sidebar-show-analytics-toggle"
               />
             </div>
           )}
@@ -77,7 +77,7 @@ function SidebarSettingsMenu() {
           {advancedFeatures && advancedToggles.length > 0 && (
             <div className="border-t border-border-light">
               {advancedToggles.map((toggle) => {
-                const labelId = `sidebar-hide-${toggle.id}-label`;
+                const labelId = `sidebar-show-${toggle.id}-label`;
                 return (
                   <div
                     key={toggle.id}
@@ -87,10 +87,10 @@ function SidebarSettingsMenu() {
                       {localize(toggle.labelKey)}
                     </span>
                     <Switch
-                      checked={isSidebarMenuHidden(hiddenMenus, toggle.id, true)}
-                      onCheckedChange={(checked) => handleToggleChange(toggle.id, checked)}
+                      checked={!isSidebarMenuHidden(hiddenMenus, toggle.id, true)}
+                      onCheckedChange={(checked) => handleToggleChange(toggle.id, !checked)}
                       aria-labelledby={labelId}
-                      data-testid={`sidebar-hide-${toggle.id}-toggle`}
+                      data-testid={`sidebar-show-${toggle.id}-toggle`}
                     />
                   </div>
                 );
