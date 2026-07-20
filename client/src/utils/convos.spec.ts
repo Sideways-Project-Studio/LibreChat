@@ -9,6 +9,8 @@ import {
   removeConvoFromInfinitePages,
   groupConversationsByDate,
   groupConversationsByCategory,
+  groupConversationsByCategoryThenDate,
+  groupConversationsByDateThenCategory,
   UNCATEGORIZED_CONVO_GROUP,
   updateConvoFieldsInfinite,
   addConvoToAllQueries,
@@ -252,6 +254,49 @@ describe('Conversation Utilities', () => {
       expect(grouped).toHaveLength(1);
       expect(grouped[0][1]).toHaveLength(1);
       expect(grouped[0][1][0].conversationId).toBe('2');
+    });
+  });
+
+  describe('groupConversationsByDateThenCategory', () => {
+    it('nests categories under each date bucket', () => {
+      const now = Date.now();
+      const conversations = [
+        {
+          conversationId: 'today',
+          updatedAt: new Date(now).toISOString(),
+        },
+        {
+          conversationId: 'yesterday',
+          updatedAt: new Date(now - 86400000).toISOString(),
+        },
+        {
+          conversationId: 'week',
+          updatedAt: new Date(now - 86400000 * 3).toISOString(),
+        },
+        {
+          conversationId: 'other-cat',
+          updatedAt: new Date(now).toISOString(),
+        },
+      ] as TConversation[];
+      const categories = new Map([
+        ['today', 'Learning & Curiosity'],
+        ['yesterday', 'Learning & Curiosity'],
+        ['week', 'Learning & Curiosity'],
+        ['other-cat', 'Work & Productivity'],
+      ]);
+
+      const grouped = groupConversationsByDateThenCategory(conversations, categories);
+      expect(grouped.map(([name]) => name)).toEqual([
+        dateKeys.today,
+        dateKeys.yesterday,
+        dateKeys.previous7Days,
+      ]);
+      expect(grouped[0][1].map(([category]) => category)).toEqual([
+        'Learning & Curiosity',
+        'Work & Productivity',
+      ]);
+      expect(grouped[1][1][0][0]).toBe('Learning & Curiosity');
+      expect(grouped[2][1][0][0]).toBe('Learning & Curiosity');
     });
   });
 

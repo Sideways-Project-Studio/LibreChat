@@ -18,9 +18,9 @@ import {
   useConversationCategoryMap,
 } from '~/hooks';
 import {
-  groupConversationsByCategory,
+  groupConversationsByDate,
   clearMessagesCache,
-  UNCATEGORIZED_CONVO_GROUP,
+  dateKeys,
   cn,
 } from '~/utils';
 import FavoritesList from '~/components/Nav/Favorites/FavoritesList';
@@ -169,47 +169,47 @@ interface DateLabelProps {
   onToggle?: () => void;
 }
 
-const DateLabel: FC<DateLabelProps> = memo(({ groupName, isFirst, isExpanded = true, onToggle }) => {
-  const localize = useLocalize();
-  const label = localize(groupName as TranslationKeys) || groupName;
-  const emoji = categoryEmoji(groupName);
-  const displayLabel = emoji ? `${emoji} ${label}` : label;
-  const ariaLabel = localize('com_a11y_chats_date_section', { date: label });
-  const className = cn(
-    'pl-1 pt-1 text-text-secondary',
-    isFirst === true ? 'mt-0' : 'mt-2',
-    onToggle != null &&
-      'group flex w-full items-center gap-1 rounded-lg text-left outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black dark:focus-visible:ring-white',
-  );
-
-  if (onToggle == null) {
-    return (
-      <h2 aria-label={ariaLabel} className={className} style={{ fontSize: '0.7rem' }}>
-        {displayLabel}
-      </h2>
+const DateLabel: FC<DateLabelProps> = memo(
+  ({ groupName, isFirst, isExpanded = true, onToggle }) => {
+    const localize = useLocalize();
+    const label = localize(groupName as TranslationKeys) || groupName;
+    const ariaLabel = localize('com_a11y_chats_date_section', { date: label });
+    const className = cn(
+      'pl-1 pt-1 font-medium text-text-secondary',
+      isFirst === true ? 'mt-0' : 'mt-2',
+      onToggle != null &&
+        'group flex w-full items-center gap-1 rounded-lg text-left outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black dark:focus-visible:ring-white',
     );
-  }
 
-  return (
-    <button
-      type="button"
-      onClick={onToggle}
-      aria-expanded={isExpanded}
-      aria-label={ariaLabel}
-      className={className}
-      style={{ fontSize: '0.7rem' }}
-    >
-      <span className="select-none">{displayLabel}</span>
-      <ChevronDown
-        className={cn(
-          'h-3 w-3 shrink-0 transition-transform duration-200',
-          isExpanded ? '' : '-rotate-90',
-        )}
-        aria-hidden="true"
-      />
-    </button>
-  );
-});
+    if (onToggle == null) {
+      return (
+        <h2 aria-label={ariaLabel} className={className} style={{ fontSize: '0.7rem' }}>
+          {label}
+        </h2>
+      );
+    }
+
+    return (
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={isExpanded}
+        aria-label={ariaLabel}
+        className={className}
+        style={{ fontSize: '0.7rem' }}
+      >
+        <span className="select-none">{label}</span>
+        <ChevronDown
+          className={cn(
+            'h-3 w-3 shrink-0 transition-transform duration-200',
+            isExpanded ? '' : '-rotate-90',
+          )}
+          aria-hidden="true"
+        />
+      </button>
+    );
+  },
+);
 
 DateLabel.displayName = 'DateLabel';
 
@@ -217,7 +217,7 @@ type FlattenedItem =
   | { type: 'favorites' }
   | { type: 'pinned-header' }
   | { type: 'pinned-convo'; convo: TConversation }
-  | { type: 'header'; groupName: string; isExpanded: boolean }
+  | { type: 'date-header'; groupName: string; isExpanded: boolean; isFirst: boolean }
   | { type: 'convo'; convo: TConversation }
   | { type: 'loading' };
 
@@ -244,11 +244,11 @@ const Conversations: FC<ConversationsProps> = ({
     width: listWidth,
     height: listHeight,
   } = useElementSize<HTMLDivElement>();
-  const [collapsedCategoryGroups, setCollapsedCategoryGroups] = useLocalStorage<string[]>(
-    'collapsedChatCategoryGroups',
-    [UNCATEGORIZED_CONVO_GROUP],
+  const [collapsedDateGroups, setCollapsedDateGroups] = useLocalStorage<string[]>(
+    'collapsedChatNestedDateGroups',
+    [dateKeys.previous7Days, dateKeys.previous30Days],
   );
-  const { categoryByConvoId, categoryOrder } = useConversationCategoryMap();
+  const { categoryByConvoId } = useConversationCategoryMap();
 
   const favoritesContentKeyRef = useRef('');
 
@@ -278,25 +278,19 @@ const Conversations: FC<ConversationsProps> = ({
   );
 
   const groupedConversations = useMemo(
-    () =>
-      groupConversationsByCategory(
-        filteredConversations,
-        categoryByConvoId,
-        'updatedAt',
-        categoryOrder,
-      ),
-    [filteredConversations, categoryByConvoId, categoryOrder],
+    () => groupConversationsByDate(filteredConversations),
+    [filteredConversations],
   );
 
-  const toggleCategoryGroup = useCallback(
+  const toggleDateGroup = useCallback(
     (groupName: string) => {
-      setCollapsedCategoryGroups(
-        collapsedCategoryGroups.includes(groupName)
-          ? collapsedCategoryGroups.filter((name) => name !== groupName)
-          : [...collapsedCategoryGroups, groupName],
+      setCollapsedDateGroups(
+        collapsedDateGroups.includes(groupName)
+          ? collapsedDateGroups.filter((name) => name !== groupName)
+          : [...collapsedDateGroups, groupName],
       );
     },
-    [collapsedCategoryGroups, setCollapsedCategoryGroups],
+    [collapsedDateGroups, setCollapsedDateGroups],
   );
 
   const flattenedItems = useMemo(() => {
@@ -314,10 +308,18 @@ const Conversations: FC<ConversationsProps> = ({
         );
       }
 
-      groupedConversations.forEach(([groupName, convos]) => {
-        const isExpanded = !collapsedCategoryGroups.includes(groupName);
-        items.push({ type: 'header', groupName, isExpanded });
-        if (isExpanded) {
+      let isFirstDate = true;
+      groupedConversations.forEach(([dateGroupName, convos]) => {
+        const dateExpanded = !collapsedDateGroups.includes(dateGroupName);
+        items.push({
+          type: 'date-header',
+          groupName: dateGroupName,
+          isExpanded: dateExpanded,
+          isFirst: isFirstDate,
+        });
+        isFirstDate = false;
+
+        if (dateExpanded) {
           items.push(...convos.map((convo) => ({ type: 'convo' as const, convo })));
         }
       });
@@ -334,7 +336,7 @@ const Conversations: FC<ConversationsProps> = ({
     isChatsExpanded,
     shouldShowFavorites,
     search.query,
-    collapsedCategoryGroups,
+    collapsedDateGroups,
   ]);
 
   // Store flattenedItems in a ref for keyMapper to access without recreating cache
@@ -361,9 +363,8 @@ const Conversations: FC<ConversationsProps> = ({
           if (item.type === 'pinned-convo') {
             return `pinned-${item.convo.conversationId}`;
           }
-          if (item.type === 'header') {
-            const firstHeaderIndex = flattenedItemsRef.current[0]?.type === 'favorites' ? 1 : 0;
-            return `header-${item.groupName}-${item.isExpanded ? 'open' : 'closed'}-${index === firstHeaderIndex ? 'first' : 'sub'}`;
+          if (item.type === 'date-header') {
+            return `date-${item.groupName}-${item.isExpanded ? 'open' : 'closed'}-${item.isFirst ? 'first' : 'sub'}`;
           }
           if (item.type === 'convo') {
             return `convo-${item.convo.conversationId}`;
@@ -470,23 +471,24 @@ const Conversations: FC<ConversationsProps> = ({
               retainView={moveToTop}
               toggleNav={toggleNav}
               isGenerating={isGenerating}
+              categoryEmoji={categoryEmoji(
+                item.convo.conversationId
+                  ? categoryByConvoId.get(item.convo.conversationId)
+                  : undefined,
+              )}
             />
           </MeasuredRow>
         );
       }
 
-      if (item.type === 'header') {
-        // First date header index depends on favorites row, pinned header, and pinned convos
-        // At most: [favorites, pinned-header, # pinned-convos] → first-header
-        const pinnedOffset = pinnedConversations.length > 0 ? pinnedConversations.length + 1 : 0;
-        const firstHeaderIndex = (flattenedItems[0]?.type === 'favorites' ? 1 : 0) + pinnedOffset;
+      if (item.type === 'date-header') {
         return (
           <MeasuredRow key={key} {...rowProps}>
             <DateLabel
               groupName={item.groupName}
-              isFirst={index === firstHeaderIndex}
+              isFirst={item.isFirst}
               isExpanded={item.isExpanded}
-              onToggle={() => toggleCategoryGroup(item.groupName)}
+              onToggle={() => toggleDateGroup(item.groupName)}
             />
           </MeasuredRow>
         );
@@ -501,6 +503,11 @@ const Conversations: FC<ConversationsProps> = ({
               retainView={moveToTop}
               toggleNav={toggleNav}
               isGenerating={isGenerating}
+              categoryEmoji={categoryEmoji(
+                item.convo.conversationId
+                  ? categoryByConvoId.get(item.convo.conversationId)
+                  : undefined,
+              )}
             />
           </MeasuredRow>
         );
@@ -514,9 +521,9 @@ const Conversations: FC<ConversationsProps> = ({
       moveToTop,
       toggleNav,
       isSmallScreen,
-      pinnedConversations,
       activeJobIds,
-      toggleCategoryGroup,
+      toggleDateGroup,
+      categoryByConvoId,
     ],
   );
 

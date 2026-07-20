@@ -6,7 +6,6 @@ import { Constants } from 'librechat-data-provider';
 import { useToastContext, useMediaQuery } from '@librechat/client';
 import type { TConversation } from 'librechat-data-provider';
 import { useNavigateToConvo, useLocalize, useShiftKey } from '~/hooks';
-import ConversationEndpointIcon from './ConversationEndpointIcon';
 import { useUpdateConversationMutation } from '~/data-provider';
 import { areConversationRenderPropsEqual } from './utils';
 import { NotificationSeverity } from '~/common';
@@ -21,6 +20,7 @@ interface ConversationProps {
   retainView: () => void;
   toggleNav: () => void;
   isGenerating?: boolean;
+  categoryEmoji?: string;
 }
 
 function Conversation({
@@ -28,6 +28,7 @@ function Conversation({
   retainView,
   toggleNav,
   isGenerating = false,
+  categoryEmoji = '',
 }: ConversationProps) {
   const params = useParams();
   const localize = useLocalize();
@@ -272,7 +273,11 @@ function Conversation({
           isSmallScreen={isSmallScreen}
           localize={localize}
         >
-          <ConversationEndpointIcon conversation={conversation} size={20} context="menu-item" />
+          {categoryEmoji ? (
+            <span className="shrink-0 text-sm leading-none" aria-hidden="true">
+              {categoryEmoji}
+            </span>
+          ) : null}
         </ConvoLink>
       )}
       {conversation.pinned === true && (

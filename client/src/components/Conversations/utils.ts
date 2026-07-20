@@ -3,6 +3,7 @@ import type { TConversation } from 'librechat-data-provider';
 export type ConversationRenderProps = {
   conversation: TConversation;
   isGenerating?: boolean;
+  categoryEmoji?: string;
 };
 
 export function areConversationIconFieldsEqual(
@@ -42,6 +43,7 @@ export function areConversationRenderPropsEqual(
 ) {
   return (
     areConversationListItemFieldsEqual(prevProps.conversation, nextProps.conversation) &&
-    prevProps.isGenerating === nextProps.isGenerating
+    prevProps.isGenerating === nextProps.isGenerating &&
+    prevProps.categoryEmoji === nextProps.categoryEmoji
   );
 }

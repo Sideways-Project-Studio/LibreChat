@@ -56,6 +56,7 @@ function ModelSelectorContent() {
       }),
     [mappedEndpoints, selectedValues, modelSpecs, endpointsConfig],
   );
+  const selectModelLabel = localize('com_ui_select_model');
   const selectedDisplayValue = useMemo(
     () =>
       getDisplayValue({
@@ -67,6 +68,9 @@ function ModelSelectorContent() {
       }),
     [localize, agentsMap, modelSpecs, selectedValues, mappedEndpoints],
   );
+  const hasCurrentModel =
+    selectedDisplayValue !== selectModelLabel &&
+    Boolean(selectedValues.modelSpec || selectedValues.model || selectedValues.endpoint);
 
   const triggerContent = (
     <>
@@ -75,7 +79,21 @@ function ModelSelectorContent() {
           {selectedIcon}
         </div>
       )}
-      <span className="flex-grow truncate text-left">{selectedDisplayValue}</span>
+      {isNested ? (
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-0.5">
+          <span className="w-full truncate text-left text-sm">{selectModelLabel}</span>
+          {hasCurrentModel && (
+            <span
+              className="w-full truncate text-left text-xs text-text-secondary"
+              title={selectedDisplayValue}
+            >
+              {localize('com_ui_current')}: {selectedDisplayValue}
+            </span>
+          )}
+        </div>
+      ) : (
+        <span className="min-w-0 flex-grow truncate text-left">{selectedDisplayValue}</span>
+      )}
     </>
   );
 
@@ -83,21 +101,25 @@ function ModelSelectorContent() {
     <div
       data-testid="model-selector-button"
       aria-keyshortcuts={modelSelectorAriaKey}
-      aria-label={localize('com_ui_select_model')}
+      aria-label={
+        hasCurrentModel
+          ? localize('com_ui_model_selected', { 0: selectedDisplayValue })
+          : selectModelLabel
+      }
       className="flex w-full min-w-0 items-center gap-2"
     >
       {triggerContent}
     </div>
   ) : (
     <TooltipAnchor
-      aria-label={localize('com_ui_select_model')}
+      aria-label={selectModelLabel}
       description={modelSelectorHint}
       render={
         <button
           data-testid="model-selector-button"
           aria-keyshortcuts={modelSelectorAriaKey}
           className="my-1 flex h-9 w-full max-w-[70vw] items-center justify-center gap-2 rounded-xl border border-border-light bg-presentation px-3 py-2 text-sm text-text-primary hover:bg-surface-active-alt"
-          aria-label={localize('com_ui_select_model')}
+          aria-label={selectModelLabel}
         >
           {triggerContent}
         </button>

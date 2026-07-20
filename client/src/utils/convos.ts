@@ -238,6 +238,46 @@ export const groupConversationsByCategory = (
   return ordered;
 };
 
+export type CategoryDateGroupedConversations = Array<[string, GroupedConversations]>;
+
+/**
+ * Groups by date bucket first (Today, Yesterday, Previous 7/30 days, …),
+ * then by analysis category within each date group.
+ */
+export const groupConversationsByDateThenCategory = (
+  conversations: Array<TConversation | null>,
+  categoryByConvoId: Map<string, string>,
+  dateField: 'updatedAt' | 'createdAt' = 'updatedAt',
+  categoryOrder: string[] = DEFAULT_CATEGORY_ORDER,
+): CategoryDateGroupedConversations => {
+  const byDate = groupConversationsByDate(conversations, dateField);
+
+  return byDate.map(([dateGroup, convos]) => [
+    dateGroup,
+    groupConversationsByCategory(convos, categoryByConvoId, dateField, categoryOrder),
+  ]);
+};
+
+/** @deprecated Prefer {@link groupConversationsByDateThenCategory} */
+export const groupConversationsByCategoryThenDate = (
+  conversations: Array<TConversation | null>,
+  categoryByConvoId: Map<string, string>,
+  dateField: 'updatedAt' | 'createdAt' = 'updatedAt',
+  categoryOrder: string[] = DEFAULT_CATEGORY_ORDER,
+): CategoryDateGroupedConversations => {
+  const byCategory = groupConversationsByCategory(
+    conversations,
+    categoryByConvoId,
+    dateField,
+    categoryOrder,
+  );
+
+  return byCategory.map(([category, convos]) => [
+    category,
+    groupConversationsByDate(convos, dateField),
+  ]);
+};
+
 export type ConversationCursorData = {
   conversations: TConversation[];
   nextCursor?: string | null;
