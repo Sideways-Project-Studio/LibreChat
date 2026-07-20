@@ -47,15 +47,20 @@ export const CustomMenu = React.forwardRef<HTMLDivElement, CustomMenuProps>(func
         className={cn(
           !parent &&
             'flex h-10 w-full items-center justify-center gap-2 rounded-xl border border-border-light px-3 py-2 text-sm text-text-primary',
-          menuStore.useState('open')
-            ? 'bg-surface-active-alt hover:bg-surface-active-alt'
-            : 'bg-presentation hover:bg-surface-active-alt',
+          !parent &&
+            (menuStore.useState('open')
+              ? 'bg-surface-active-alt hover:bg-surface-active-alt'
+              : 'bg-presentation hover:bg-surface-active-alt'),
+          parent &&
+            (menuStore.useState('open')
+              ? 'bg-surface-active-alt hover:bg-surface-active-alt'
+              : 'hover:bg-surface-hover'),
           props.className,
         )}
         render={parent ? <CustomMenuItem render={trigger} /> : trigger}
       >
-        <span className="flex-1">{label}</span>
-        <Ariakit.MenuButtonArrow className="stroke-1 text-base opacity-75" />
+        {label != null && <span className="flex-1">{label}</span>}
+        {parent && <Ariakit.MenuButtonArrow className="stroke-1 text-base opacity-75" />}
       </Ariakit.MenuButton>
       <Ariakit.Menu
         open={menuStore.useState('open')}

@@ -1,4 +1,5 @@
 import React, { useMemo } from 'react';
+import * as Ariakit from '@ariakit/react';
 import { TooltipAnchor } from '@librechat/client';
 import { getConfigDefaults } from 'librechat-data-provider';
 import type { ModelSelectorProps } from '~/common';
@@ -15,11 +16,14 @@ import { getSelectedIcon, getDisplayValue } from './utils';
 import { CustomMenu as Menu } from './CustomMenu';
 import DialogManager from './DialogManager';
 import { useLocalize } from '~/hooks';
+import { cn } from '~/utils';
 
 const defaultInterface = getConfigDefaults().interface;
 
 function ModelSelectorContent() {
   const localize = useLocalize();
+  const parentMenu = Ariakit.useMenuContext();
+  const isNested = parentMenu != null;
   const modelSelectorHint = useShortcutHint('openModelSelector', localize('com_ui_select_model'));
   const modelSelectorAriaKey = useShortcutAriaKey('openModelSelector');
 
@@ -64,7 +68,27 @@ function ModelSelectorContent() {
     [localize, agentsMap, modelSpecs, selectedValues, mappedEndpoints],
   );
 
-  const trigger = (
+  const triggerContent = (
+    <>
+      {selectedIcon && React.isValidElement(selectedIcon) && (
+        <div className="flex flex-shrink-0 items-center justify-center overflow-hidden">
+          {selectedIcon}
+        </div>
+      )}
+      <span className="flex-grow truncate text-left">{selectedDisplayValue}</span>
+    </>
+  );
+
+  const trigger = isNested ? (
+    <div
+      data-testid="model-selector-button"
+      aria-keyshortcuts={modelSelectorAriaKey}
+      aria-label={localize('com_ui_select_model')}
+      className="flex w-full min-w-0 items-center gap-2"
+    >
+      {triggerContent}
+    </div>
+  ) : (
     <TooltipAnchor
       aria-label={localize('com_ui_select_model')}
       description={modelSelectorHint}
@@ -75,19 +99,20 @@ function ModelSelectorContent() {
           className="my-1 flex h-9 w-full max-w-[70vw] items-center justify-center gap-2 rounded-xl border border-border-light bg-presentation px-3 py-2 text-sm text-text-primary hover:bg-surface-active-alt"
           aria-label={localize('com_ui_select_model')}
         >
-          {selectedIcon && React.isValidElement(selectedIcon) && (
-            <div className="flex flex-shrink-0 items-center justify-center overflow-hidden">
-              {selectedIcon}
-            </div>
-          )}
-          <span className="flex-grow truncate text-left">{selectedDisplayValue}</span>
+          {triggerContent}
         </button>
       }
     />
   );
 
   return (
-    <div className="relative flex w-full max-w-md flex-col items-center gap-2">
+    <div
+      className={cn(
+        isNested
+          ? 'w-full'
+          : 'relative flex w-full max-w-md flex-col items-center gap-2',
+      )}
+    >
       <Menu
         values={selectedValues}
         onValuesChange={(values: Record<string, any>) => {
@@ -101,6 +126,11 @@ function ModelSelectorContent() {
         combobox={<input id="model-search" placeholder=" " />}
         comboboxLabel={localize('com_endpoint_search_models')}
         trigger={trigger}
+        className={
+          isNested
+            ? 'select-item flex w-full cursor-pointer items-center gap-2 bg-transparent px-3 py-2 text-sm hover:bg-surface-hover'
+            : undefined
+        }
       >
         {searchResults ? (
           renderSearchResults(searchResults, localize, searchValue)

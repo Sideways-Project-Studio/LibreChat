@@ -149,11 +149,6 @@ export default function useSidebarMenuToggles() {
         labelKey: 'com_nav_sidebar_show_mcp',
         available: mcpSidebarAvailable,
       },
-      {
-        id: SIDEBAR_MENU_IDS.analytics,
-        labelKey: 'com_nav_sidebar_show_analytics',
-        available: true,
-      },
     ];
   }, [
     endpointsConfig,

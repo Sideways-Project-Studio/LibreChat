@@ -2,12 +2,15 @@ import { memo } from 'react';
 import * as Menu from '@ariakit/react/menu';
 import { Settings2 } from 'lucide-react';
 import { Switch, TooltipAnchor } from '@librechat/client';
+import ModelSelector from '~/components/Chat/Menus/Endpoints/ModelSelector';
+import { useGetStartupConfig } from '~/data-provider';
 import { useLocalize } from '~/hooks';
 import useSidebarMenuToggles from '~/hooks/Nav/useSidebarMenuToggles';
-import { isSidebarMenuHidden, SIDEBAR_MENU_IDS } from '~/hooks/Nav/sidebarMenus';
+import { isSidebarMenuHidden } from '~/hooks/Nav/sidebarMenus';
 
 function SidebarSettingsMenu() {
   const localize = useLocalize();
+  const { data: startupConfig } = useGetStartupConfig();
   const {
     availableToggles,
     hiddenMenus,
@@ -15,13 +18,6 @@ function SidebarSettingsMenu() {
     handleAdvancedFeaturesChange,
     handleToggleChange,
   } = useSidebarMenuToggles();
-
-  const analyticsToggle = availableToggles.find(
-    (toggle) => toggle.id === SIDEBAR_MENU_IDS.analytics,
-  );
-  const advancedToggles = availableToggles.filter(
-    (toggle) => toggle.id !== SIDEBAR_MENU_IDS.analytics,
-  );
 
   return (
     <Menu.MenuProvider placement="right-end">
@@ -44,25 +40,9 @@ function SidebarSettingsMenu() {
         style={{ transformOrigin: 'left bottom', translate: '4px 0' }}
       >
         <div className="max-h-[60vh] overflow-y-auto py-1">
-          {analyticsToggle && (
-            <div className="flex items-center justify-between gap-3 px-3 py-2">
-              <span id="sidebar-show-analytics-label" className="text-sm">
-                {localize(analyticsToggle.labelKey)}
-              </span>
-              <Switch
-                checked={!isSidebarMenuHidden(hiddenMenus, analyticsToggle.id, true)}
-                onCheckedChange={(checked) => handleToggleChange(analyticsToggle.id, !checked)}
-                aria-labelledby="sidebar-show-analytics-label"
-                data-testid="sidebar-show-analytics-toggle"
-              />
-            </div>
-          )}
+          <ModelSelector startupConfig={startupConfig} />
 
-          <div
-            className={`flex items-center justify-between gap-3 px-3 py-2${
-              analyticsToggle ? ' border-t border-border-light' : ''
-            }`}
-          >
+          <div className="flex items-center justify-between gap-3 border-t border-border-light px-3 py-2">
             <span id="sidebar-advanced-features-label" className="text-sm font-medium">
               {localize('com_nav_sidebar_advanced_features')}
             </span>
@@ -74,9 +54,9 @@ function SidebarSettingsMenu() {
             />
           </div>
 
-          {advancedFeatures && advancedToggles.length > 0 && (
+          {advancedFeatures && availableToggles.length > 0 && (
             <div className="border-t border-border-light">
-              {advancedToggles.map((toggle) => {
+              {availableToggles.map((toggle) => {
                 const labelId = `sidebar-show-${toggle.id}-label`;
                 return (
                   <div

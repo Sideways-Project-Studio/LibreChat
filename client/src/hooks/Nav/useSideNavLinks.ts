@@ -213,17 +213,15 @@ export default function useSideNavLinks({
       });
     }
 
-    if (!isHidden(SIDEBAR_MENU_IDS.analytics)) {
-      links.push({
-        title: 'com_ui_analytics',
-        label: '',
-        icon: BarChart3,
-        id: SIDEBAR_MENU_IDS.analytics,
-        onClick: () => {
-          navigate('/analytics');
-        },
-      });
-    }
+    links.push({
+      title: 'com_ui_analytics',
+      label: '',
+      icon: BarChart3,
+      id: SIDEBAR_MENU_IDS.analytics,
+      onClick: () => {
+        navigate('/analytics');
+      },
+    });
 
     if (includeHidePanel && hidePanel) {
       links.push({

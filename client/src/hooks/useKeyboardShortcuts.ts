@@ -469,10 +469,32 @@ export function useShortcutActions(): ShortcutAction[] {
     return true;
   }, [setSidebarExpanded]);
 
-  const handleOpenModelSelector = useCallback(
-    () => clickElement('[data-testid="model-selector-button"]'),
-    [],
-  );
+  const handleOpenModelSelector = useCallback(() => {
+    const openModelSelector = () => clickElement('[data-testid="model-selector-button"]');
+
+    const openFromSettings = () => {
+      const settingsBtn = document.querySelector<HTMLElement>(
+        '[data-testid="sidebar-settings-button"]',
+      );
+      if (!settingsBtn || isUnavailableElement(settingsBtn)) {
+        return openModelSelector();
+      }
+      if (settingsBtn.getAttribute('aria-expanded') === 'true') {
+        return openModelSelector();
+      }
+      settingsBtn.click();
+      setTimeout(openModelSelector, 150);
+      return true;
+    };
+
+    if (!sidebarExpanded) {
+      setSidebarExpanded(true);
+      setTimeout(openFromSettings, 350);
+      return true;
+    }
+
+    return openFromSettings();
+  }, [sidebarExpanded, setSidebarExpanded]);
 
   const handleFocusSearch = useCallback(() => {
     const focusSearchInput = () => {
