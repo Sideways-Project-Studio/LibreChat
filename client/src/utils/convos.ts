@@ -144,6 +144,100 @@ export const groupConversationsByDate = (
   return Array.from(sortedGroups, ([key, value]) => [key, value]);
 };
 
+export const UNCATEGORIZED_CONVO_GROUP = 'com_ui_uncategorized';
+
+const DEFAULT_CATEGORY_ORDER = [
+  'Learning & Curiosity',
+  'Work & Productivity',
+  'Personal & Reflection',
+  'Creation & Play',
+];
+
+/**
+ * Groups conversations by analysis category. Unanalyzed chats go under
+ * {@link UNCATEGORIZED_CONVO_GROUP}. Known categories keep a stable order;
+ * any other categories follow alphabetically.
+ */
+export const groupConversationsByCategory = (
+  conversations: Array<TConversation | null>,
+  categoryByConvoId: Map<string, string>,
+  dateField: 'updatedAt' | 'createdAt' = 'updatedAt',
+  categoryOrder: string[] = DEFAULT_CATEGORY_ORDER,
+): GroupedConversations => {
+  if (!Array.isArray(conversations)) {
+    return [];
+  }
+
+  const seenConversationIds = new Set<string>();
+  const groups = new Map<string, TConversation[]>();
+
+  for (const conversation of conversations) {
+    if (
+      !conversation ||
+      seenConversationIds.has(conversation.conversationId ?? '') ||
+      conversation.pinned
+    ) {
+      continue;
+    }
+    if (conversation.conversationId) {
+      seenConversationIds.add(conversation.conversationId);
+    }
+
+    const category =
+      (conversation.conversationId && categoryByConvoId.get(conversation.conversationId)) ||
+      UNCATEGORIZED_CONVO_GROUP;
+
+    const existing = groups.get(category);
+    if (existing) {
+      existing.push(conversation);
+    } else {
+      groups.set(category, [conversation]);
+    }
+  }
+
+  const sortByDate = (list: TConversation[]) => {
+    list.sort(
+      (a, b) =>
+        new Date(b[dateField] ?? b.updatedAt ?? 0).getTime() -
+        new Date(a[dateField] ?? a.updatedAt ?? 0).getTime(),
+    );
+  };
+
+  const ordered: GroupedConversations = [];
+  const used = new Set<string>();
+
+  for (const category of categoryOrder) {
+    const convos = groups.get(category);
+    if (!convos?.length) {
+      continue;
+    }
+    sortByDate(convos);
+    ordered.push([category, convos]);
+    used.add(category);
+  }
+
+  const extras = Array.from(groups.keys())
+    .filter((key) => !used.has(key) && key !== UNCATEGORIZED_CONVO_GROUP)
+    .sort((a, b) => a.localeCompare(b));
+
+  for (const category of extras) {
+    const convos = groups.get(category);
+    if (!convos?.length) {
+      continue;
+    }
+    sortByDate(convos);
+    ordered.push([category, convos]);
+  }
+
+  const uncategorized = groups.get(UNCATEGORIZED_CONVO_GROUP);
+  if (uncategorized?.length) {
+    sortByDate(uncategorized);
+    ordered.push([UNCATEGORIZED_CONVO_GROUP, uncategorized]);
+  }
+
+  return ordered;
+};
+
 export type ConversationCursorData = {
   conversations: TConversation[];
   nextCursor?: string | null;

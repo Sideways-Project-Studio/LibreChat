@@ -15,9 +15,16 @@ import {
   useNewConvo,
   useElementSize,
   useLocalStorage,
+  useConversationCategoryMap,
 } from '~/hooks';
-import { groupConversationsByDate, clearMessagesCache, dateKeys, cn } from '~/utils';
+import {
+  groupConversationsByCategory,
+  clearMessagesCache,
+  UNCATEGORIZED_CONVO_GROUP,
+  cn,
+} from '~/utils';
 import FavoritesList from '~/components/Nav/Favorites/FavoritesList';
+import { categoryEmoji } from '~/components/Analytics/utils';
 import { useActiveJobs } from '~/data-provider';
 import Convo from './Convo';
 import store from '~/store';
@@ -165,6 +172,8 @@ interface DateLabelProps {
 const DateLabel: FC<DateLabelProps> = memo(({ groupName, isFirst, isExpanded = true, onToggle }) => {
   const localize = useLocalize();
   const label = localize(groupName as TranslationKeys) || groupName;
+  const emoji = categoryEmoji(groupName);
+  const displayLabel = emoji ? `${emoji} ${label}` : label;
   const ariaLabel = localize('com_a11y_chats_date_section', { date: label });
   const className = cn(
     'pl-1 pt-1 text-text-secondary',
@@ -176,7 +185,7 @@ const DateLabel: FC<DateLabelProps> = memo(({ groupName, isFirst, isExpanded = t
   if (onToggle == null) {
     return (
       <h2 aria-label={ariaLabel} className={className} style={{ fontSize: '0.7rem' }}>
-        {label}
+        {displayLabel}
       </h2>
     );
   }
@@ -190,7 +199,7 @@ const DateLabel: FC<DateLabelProps> = memo(({ groupName, isFirst, isExpanded = t
       className={className}
       style={{ fontSize: '0.7rem' }}
     >
-      <span className="select-none">{label}</span>
+      <span className="select-none">{displayLabel}</span>
       <ChevronDown
         className={cn(
           'h-3 w-3 shrink-0 transition-transform duration-200',
@@ -235,10 +244,11 @@ const Conversations: FC<ConversationsProps> = ({
     width: listWidth,
     height: listHeight,
   } = useElementSize<HTMLDivElement>();
-  const [collapsedDateGroups, setCollapsedDateGroups] = useLocalStorage<string[]>(
-    'collapsedChatDateGroups',
-    [dateKeys.previous7Days, dateKeys.previous30Days],
+  const [collapsedCategoryGroups, setCollapsedCategoryGroups] = useLocalStorage<string[]>(
+    'collapsedChatCategoryGroups',
+    [UNCATEGORIZED_CONVO_GROUP],
   );
+  const { categoryByConvoId, categoryOrder } = useConversationCategoryMap();
 
   const favoritesContentKeyRef = useRef('');
 
@@ -268,19 +278,25 @@ const Conversations: FC<ConversationsProps> = ({
   );
 
   const groupedConversations = useMemo(
-    () => groupConversationsByDate(filteredConversations),
-    [filteredConversations],
+    () =>
+      groupConversationsByCategory(
+        filteredConversations,
+        categoryByConvoId,
+        'updatedAt',
+        categoryOrder,
+      ),
+    [filteredConversations, categoryByConvoId, categoryOrder],
   );
 
-  const toggleDateGroup = useCallback(
+  const toggleCategoryGroup = useCallback(
     (groupName: string) => {
-      setCollapsedDateGroups(
-        collapsedDateGroups.includes(groupName)
-          ? collapsedDateGroups.filter((name) => name !== groupName)
-          : [...collapsedDateGroups, groupName],
+      setCollapsedCategoryGroups(
+        collapsedCategoryGroups.includes(groupName)
+          ? collapsedCategoryGroups.filter((name) => name !== groupName)
+          : [...collapsedCategoryGroups, groupName],
       );
     },
-    [collapsedDateGroups, setCollapsedDateGroups],
+    [collapsedCategoryGroups, setCollapsedCategoryGroups],
   );
 
   const flattenedItems = useMemo(() => {
@@ -299,7 +315,7 @@ const Conversations: FC<ConversationsProps> = ({
       }
 
       groupedConversations.forEach(([groupName, convos]) => {
-        const isExpanded = !collapsedDateGroups.includes(groupName);
+        const isExpanded = !collapsedCategoryGroups.includes(groupName);
         items.push({ type: 'header', groupName, isExpanded });
         if (isExpanded) {
           items.push(...convos.map((convo) => ({ type: 'convo' as const, convo })));
@@ -318,7 +334,7 @@ const Conversations: FC<ConversationsProps> = ({
     isChatsExpanded,
     shouldShowFavorites,
     search.query,
-    collapsedDateGroups,
+    collapsedCategoryGroups,
   ]);
 
   // Store flattenedItems in a ref for keyMapper to access without recreating cache
@@ -470,7 +486,7 @@ const Conversations: FC<ConversationsProps> = ({
               groupName={item.groupName}
               isFirst={index === firstHeaderIndex}
               isExpanded={item.isExpanded}
-              onToggle={() => toggleDateGroup(item.groupName)}
+              onToggle={() => toggleCategoryGroup(item.groupName)}
             />
           </MeasuredRow>
         );
@@ -500,7 +516,7 @@ const Conversations: FC<ConversationsProps> = ({
       isSmallScreen,
       pinnedConversations,
       activeJobIds,
-      toggleDateGroup,
+      toggleCategoryGroup,
     ],
   );
 

@@ -7,6 +7,19 @@ export const CHAT_CATEGORIES: ChatCategory[] = [
   'Creation & Play',
 ];
 
+export const CATEGORY_EMOJI: Record<ChatCategory, string> = {
+  'Learning & Curiosity': '🧠',
+  'Work & Productivity': '🛠️',
+  'Personal & Reflection': '🌙',
+  'Creation & Play': '⚡',
+};
+
+export function categoryEmoji(category: string | undefined | null): string {
+  if (!category) {
+    return '';
+  }
+  return CATEGORY_EMOJI[category as ChatCategory] ?? '';
+}
 const FEELING_LABELS: Record<FeelingScore, string> = {
   [-2]: 'Very low',
   [-1]: 'Low',

@@ -8,6 +8,8 @@ import {
   findConversationInInfinite,
   removeConvoFromInfinitePages,
   groupConversationsByDate,
+  groupConversationsByCategory,
+  UNCATEGORIZED_CONVO_GROUP,
   updateConvoFieldsInfinite,
   addConvoToAllQueries,
   upsertConvoInAllQueries,
@@ -208,6 +210,48 @@ describe('Conversation Utilities', () => {
         0,
       );
       expect(totalGroupedConversations).toBe(conversations.length);
+    });
+  });
+
+  describe('groupConversationsByCategory', () => {
+    it('groups by analysis category with known order and uncategorized last', () => {
+      const conversations = [
+        { conversationId: '1', updatedAt: '2023-07-15T12:00:00Z', title: 'A' },
+        { conversationId: '2', updatedAt: '2023-07-14T12:00:00Z', title: 'B' },
+        { conversationId: '3', updatedAt: '2023-07-13T12:00:00Z', title: 'C' },
+        { conversationId: '4', updatedAt: '2023-07-12T12:00:00Z', title: 'D' },
+      ] as TConversation[];
+      const categories = new Map([
+        ['1', 'Creation & Play'],
+        ['2', 'Learning & Curiosity'],
+        ['3', 'Learning & Curiosity'],
+      ]);
+
+      const grouped = groupConversationsByCategory(conversations, categories);
+      expect(grouped.map(([name]) => name)).toEqual([
+        'Learning & Curiosity',
+        'Creation & Play',
+        UNCATEGORIZED_CONVO_GROUP,
+      ]);
+      expect(grouped[0][1].map((c) => c.conversationId)).toEqual(['2', '3']);
+      expect(grouped[1][1]).toHaveLength(1);
+      expect(grouped[2][1][0].conversationId).toBe('4');
+    });
+
+    it('skips pinned conversations', () => {
+      const conversations = [
+        { conversationId: '1', updatedAt: '2023-07-15T12:00:00Z', pinned: true },
+        { conversationId: '2', updatedAt: '2023-07-14T12:00:00Z' },
+      ] as TConversation[];
+      const categories = new Map([
+        ['1', 'Work & Productivity'],
+        ['2', 'Work & Productivity'],
+      ]);
+
+      const grouped = groupConversationsByCategory(conversations, categories);
+      expect(grouped).toHaveLength(1);
+      expect(grouped[0][1]).toHaveLength(1);
+      expect(grouped[0][1][0].conversationId).toBe('2');
     });
   });
 
