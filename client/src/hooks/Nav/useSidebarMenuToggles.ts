@@ -19,6 +19,8 @@ import {
 import useMcpSidebarAvailable from '~/hooks/Nav/useMcpSidebarAvailable';
 import {
   SIDEBAR_MENU_IDS,
+  ADVANCED_SIDEBAR_MENU_IDS,
+  type SidebarMenuId,
   type SidebarMenuToggleConfig,
 } from '~/hooks/Nav/sidebarMenus';
 import { useGetEndpointsQuery, useGetStartupConfig } from '~/data-provider';
@@ -33,6 +35,7 @@ export default function useSidebarMenuToggles() {
   const { data: startupConfig } = useGetStartupConfig();
   const { data: endpointsConfig = {} as TEndpointsConfig } = useGetEndpointsQuery();
   const [hiddenMenus, setHiddenMenus] = useRecoilState(store.sidebarHiddenMenus);
+  const [advancedFeatures, setAdvancedFeatures] = useRecoilState(store.sidebarAdvancedFeatures);
   const { active, setActive } = useActivePanel();
 
   const interfaceConfig = useMemo(
@@ -174,6 +177,20 @@ export default function useSidebarMenuToggles() {
     [toggles],
   );
 
+  const handleAdvancedFeaturesChange = useCallback(
+    (enabled: boolean) => {
+      setAdvancedFeatures(enabled);
+      if (
+        !enabled &&
+        active &&
+        ADVANCED_SIDEBAR_MENU_IDS.has(active as SidebarMenuId)
+      ) {
+        setActive(DEFAULT_PANEL);
+      }
+    },
+    [active, setActive, setAdvancedFeatures],
+  );
+
   const handleToggleChange = useCallback(
     (id: SidebarMenuToggleConfig['id'], checked: boolean) => {
       setHiddenMenus((current) => ({ ...current, [id]: checked }));
@@ -187,6 +204,8 @@ export default function useSidebarMenuToggles() {
   return {
     availableToggles,
     hiddenMenus,
+    advancedFeatures,
+    handleAdvancedFeaturesChange,
     handleToggleChange,
   };
 }

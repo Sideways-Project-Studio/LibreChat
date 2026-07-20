@@ -88,19 +88,22 @@ export default function useSideNavLinks({
   });
   const mcpSidebarAvailable = useMcpSidebarAvailable();
   const hiddenMenus = useRecoilValue(store.sidebarHiddenMenus);
+  const advancedFeatures = useRecoilValue(store.sidebarAdvancedFeatures);
 
   const { agentsConfig } = useGetAgentsConfig({ endpointsConfig });
   const { skillsEnabled } = useAgentCapabilities(agentsConfig?.capabilities);
 
   const Links = useMemo(() => {
     const links: NavLink[] = [];
+    const isHidden = (id: (typeof SIDEBAR_MENU_IDS)[keyof typeof SIDEBAR_MENU_IDS]) =>
+      isSidebarMenuHidden(hiddenMenus, id, advancedFeatures);
 
     if (
       endpointsConfig?.[EModelEndpoint.agents] &&
       hasAccessToAgents &&
       hasAccessToCreateAgents &&
       endpointsConfig[EModelEndpoint.agents].disableBuilder !== true &&
-      !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.agentBuilder)
+      !isHidden(SIDEBAR_MENU_IDS.agentBuilder)
     ) {
       links.push({
         title: 'com_sidepanel_agent_builder',
@@ -130,7 +133,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (hasAccessToSkills && skillsEnabled && !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.skills)) {
+    if (hasAccessToSkills && skillsEnabled && !isHidden(SIDEBAR_MENU_IDS.skills)) {
       links.push({
         title: 'com_ui_skills',
         label: '',
@@ -140,7 +143,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (hasAccessToPrompts && !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.prompts)) {
+    if (hasAccessToPrompts && !isHidden(SIDEBAR_MENU_IDS.prompts)) {
       links.push({
         title: 'com_ui_prompts',
         label: '',
@@ -153,7 +156,7 @@ export default function useSideNavLinks({
     if (
       hasAccessToMemories &&
       hasAccessToReadMemories &&
-      !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.memories)
+      !isHidden(SIDEBAR_MENU_IDS.memories)
     ) {
       links.push({
         title: 'com_ui_memories',
@@ -164,7 +167,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (hasAccessToBookmarks && !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.bookmarks)) {
+    if (hasAccessToBookmarks && !isHidden(SIDEBAR_MENU_IDS.bookmarks)) {
       links.push({
         title: 'com_sidepanel_conversation_tags',
         label: '',
@@ -174,7 +177,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (!isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.files)) {
+    if (!isHidden(SIDEBAR_MENU_IDS.files)) {
       links.push({
         title: 'com_sidepanel_attach_files',
         label: '',
@@ -189,7 +192,7 @@ export default function useSideNavLinks({
       isParamEndpoint(endpoint ?? '', endpointType ?? '') === true &&
       !isAgentsEndpoint(endpoint) &&
       keyProvided &&
-      !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.parameters)
+      !isHidden(SIDEBAR_MENU_IDS.parameters)
     ) {
       links.push({
         title: 'com_sidepanel_parameters',
@@ -200,10 +203,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (
-      mcpSidebarAvailable &&
-      !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.mcp)
-    ) {
+    if (mcpSidebarAvailable && !isHidden(SIDEBAR_MENU_IDS.mcp)) {
       links.push({
         title: 'com_nav_setting_mcp',
         label: '',
@@ -213,7 +213,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (!isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.analytics)) {
+    if (!isHidden(SIDEBAR_MENU_IDS.analytics)) {
       links.push({
         title: 'com_ui_analytics',
         label: '',
@@ -251,6 +251,7 @@ export default function useSideNavLinks({
     endpointType,
     hasAccessToBookmarks,
     hiddenMenus,
+    advancedFeatures,
     mcpSidebarAvailable,
     includeHidePanel,
     hidePanel,

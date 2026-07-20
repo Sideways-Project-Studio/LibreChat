@@ -15,6 +15,17 @@ export const SIDEBAR_MENU_IDS = {
 
 export type SidebarMenuId = (typeof SIDEBAR_MENU_IDS)[keyof typeof SIDEBAR_MENU_IDS];
 
+/** Sidebar menus gated behind the Advanced features switch */
+export const ADVANCED_SIDEBAR_MENU_IDS: ReadonlySet<SidebarMenuId> = new Set([
+  SIDEBAR_MENU_IDS.agentBuilder,
+  SIDEBAR_MENU_IDS.skills,
+  SIDEBAR_MENU_IDS.prompts,
+  SIDEBAR_MENU_IDS.memories,
+  SIDEBAR_MENU_IDS.bookmarks,
+  SIDEBAR_MENU_IDS.files,
+  SIDEBAR_MENU_IDS.mcp,
+]);
+
 export type SidebarHiddenMenus = Partial<Record<SidebarMenuId, boolean>>;
 
 export type SidebarMenuToggleConfig = {
@@ -26,6 +37,10 @@ export type SidebarMenuToggleConfig = {
 export function isSidebarMenuHidden(
   hiddenMenus: SidebarHiddenMenus,
   id: SidebarMenuId,
+  advancedFeatures = false,
 ): boolean {
+  if (!advancedFeatures && ADVANCED_SIDEBAR_MENU_IDS.has(id)) {
+    return true;
+  }
   return hiddenMenus[id] === true;
 }

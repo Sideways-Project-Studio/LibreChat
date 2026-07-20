@@ -77,6 +77,7 @@ const localStorageAtoms = {
   UsernameDisplay: atomWithLocalStorage('UsernameDisplay', true),
 
   // Sidebar settings
+  sidebarAdvancedFeatures: atomWithLocalStorage('sidebarAdvancedFeatures', false),
   sidebarHiddenMenus: atomWithLocalStorage<SidebarHiddenMenus>('sidebarHiddenMenus', {}),
 };
 
