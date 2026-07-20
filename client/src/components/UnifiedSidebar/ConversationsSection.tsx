@@ -43,6 +43,12 @@ const ConversationsSection = memo(() => {
     hasAccessToBookmarks &&
     !isSidebarMenuHidden(hiddenMenus, SIDEBAR_MENU_IDS.bookmarks, advancedFeatures);
 
+  const showProjects = !isSidebarMenuHidden(
+    hiddenMenus,
+    SIDEBAR_MENU_IDS.projects,
+    advancedFeatures,
+  );
+
   const search = useRecoilValue(store.search);
 
   useEffect(() => {
@@ -130,7 +136,9 @@ const ConversationsSection = memo(() => {
         )}
         {search.enabled && <SearchBar isSmallScreen={isSmallScreen} />}
       </div>
-      {!search.query && <ProjectsSection toggleNav={toggleNav} isAuthenticated={isAuthenticated} />}
+      {!search.query && showProjects && (
+        <ProjectsSection toggleNav={toggleNav} isAuthenticated={isAuthenticated} />
+      )}
       <div className="flex min-h-0 flex-grow flex-col overflow-hidden">
         <Conversations
           conversations={conversations}

@@ -135,6 +135,11 @@ export default function useSidebarMenuToggles() {
         available: hasAccessToBookmarks,
       },
       {
+        id: SIDEBAR_MENU_IDS.projects,
+        labelKey: 'com_nav_sidebar_show_projects',
+        available: true,
+      },
+      {
         id: SIDEBAR_MENU_IDS.files,
         labelKey: 'com_nav_sidebar_show_files',
         available: true,

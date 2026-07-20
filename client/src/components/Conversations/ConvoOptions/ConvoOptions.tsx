@@ -2,6 +2,7 @@ import { useState, useId, useRef, memo, useCallback, useMemo } from 'react';
 import * as Ariakit from '@ariakit/react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useParams, useNavigate } from 'react-router-dom';
+import { useRecoilValue } from 'recoil';
 import { DropdownPopup, Spinner, useToastContext } from '@librechat/client';
 import { QueryKeys, PermissionTypes, Permissions } from 'librechat-data-provider';
 import {
@@ -26,12 +27,14 @@ import {
   usePinConversationMutation,
 } from '~/data-provider';
 import { useHasAccess, useLocalize, useNavigateToConvo, useNewConvo } from '~/hooks';
+import { isSidebarMenuHidden, SIDEBAR_MENU_IDS } from '~/hooks/Nav/sidebarMenus';
 import { NotificationSeverity } from '~/common';
 import { useChatContext } from '~/Providers';
 import ProjectButton from './ProjectButton';
 import DeleteButton from './DeleteButton';
 import ShareButton from './ShareButton';
 import { cn } from '~/utils';
+import store from '~/store';
 
 function ConvoOptions({
   conversationId,
@@ -62,6 +65,14 @@ function ConvoOptions({
   const { data: startupConfig } = useGetStartupConfig();
   const { navigateToConvo } = useNavigateToConvo(index);
   const { showToast } = useToastContext();
+  const hiddenMenus = useRecoilValue(store.sidebarHiddenMenus);
+  const advancedFeatures = useRecoilValue(store.sidebarAdvancedFeatures);
+
+  const showProjects = !isSidebarMenuHidden(
+    hiddenMenus,
+    SIDEBAR_MENU_IDS.projects,
+    advancedFeatures,
+  );
 
   const navigate = useNavigate();
   const { conversationId: currentConvoId } = useParams();
@@ -303,6 +314,7 @@ function ConvoOptions({
       {
         label: localize('com_ui_change_project'),
         onClick: projectHandler,
+        show: showProjects,
         icon: <FolderInput className="icon-sm mr-2 text-text-primary" aria-hidden="true" />,
         ariaHasPopup: 'dialog' as const,
         ariaControls: 'project-conversation-dialog',
@@ -313,7 +325,7 @@ function ConvoOptions({
       {
         label: localize('com_ui_remove_from_project'),
         onClick: removeProjectHandler,
-        show: Boolean(chatProjectId),
+        show: showProjects && Boolean(chatProjectId),
         hideOnClick: false,
         icon: assignConversationToProject.isLoading ? (
           <Spinner className="size-4" />
@@ -360,6 +372,7 @@ function ConvoOptions({
       projectHandler,
       removeProjectHandler,
       chatProjectId,
+      showProjects,
       assignConversationToProject.isLoading,
     ],
   );
@@ -459,7 +472,7 @@ function ConvoOptions({
           setShowDeleteDialog={setShowDeleteDialog}
         />
       )}
-      {showProjectDialog && (
+      {showProjects && showProjectDialog && (
         <ProjectButton
           conversationId={conversationId ?? ''}
           chatProjectId={chatProjectId}

@@ -7,6 +7,7 @@ export const SIDEBAR_MENU_IDS = {
   prompts: 'prompts',
   memories: 'memories',
   bookmarks: 'bookmarks',
+  projects: 'projects',
   files: 'files',
   parameters: 'parameters',
   mcp: 'mcp-builder',
@@ -22,8 +23,14 @@ export const ADVANCED_SIDEBAR_MENU_IDS: ReadonlySet<SidebarMenuId> = new Set([
   SIDEBAR_MENU_IDS.prompts,
   SIDEBAR_MENU_IDS.memories,
   SIDEBAR_MENU_IDS.bookmarks,
+  SIDEBAR_MENU_IDS.projects,
   SIDEBAR_MENU_IDS.files,
   SIDEBAR_MENU_IDS.mcp,
+]);
+
+/** Menus that stay off until the user explicitly enables them */
+export const DEFAULT_HIDDEN_SIDEBAR_MENU_IDS: ReadonlySet<SidebarMenuId> = new Set([
+  SIDEBAR_MENU_IDS.projects,
 ]);
 
 export type SidebarHiddenMenus = Partial<Record<SidebarMenuId, boolean>>;
@@ -42,5 +49,11 @@ export function isSidebarMenuHidden(
   if (!advancedFeatures && ADVANCED_SIDEBAR_MENU_IDS.has(id)) {
     return true;
   }
-  return hiddenMenus[id] === true;
+  if (hiddenMenus[id] === true) {
+    return true;
+  }
+  if (hiddenMenus[id] === false) {
+    return false;
+  }
+  return DEFAULT_HIDDEN_SIDEBAR_MENU_IDS.has(id);
 }
