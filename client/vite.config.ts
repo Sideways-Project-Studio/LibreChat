@@ -137,8 +137,8 @@ export default defineConfig(({ command }) => ({
       },
       includeAssets: [],
       manifest: {
-        name: 'LibreChat',
-        short_name: 'LibreChat',
+        name: 'Side Chat',
+        short_name: 'Side Chat',
         display: 'standalone',
         background_color: '#000000',
         theme_color: '#009688',
