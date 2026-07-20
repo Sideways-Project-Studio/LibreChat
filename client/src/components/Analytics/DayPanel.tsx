@@ -1,7 +1,7 @@
 import ConversationRow from './ConversationRow';
 import FeelingBadge from './FeelingBadge';
 import { DashboardButton } from './ui';
-import { formatDisplayDate } from './utils';
+import { categoryBadgeClass, formatDisplayDate } from './utils';
 import type { AnalysisDay, ExportMessage } from './types';
 
 type DayPanelProps = {
@@ -44,6 +44,13 @@ export default function DayPanel({
               <DashboardButton type="button" onClick={() => onClearDay(day.date)}>
                 Clear analysis
               </DashboardButton>
+            ) : null}
+            {day.daySummary?.dominant_category ? (
+              <span
+                className={`rounded-full px-2.5 py-1 text-xs font-medium ${categoryBadgeClass(day.daySummary.dominant_category)}`}
+              >
+                {day.daySummary.dominant_category}
+              </span>
             ) : null}
             {day.daySummary?.feeling != null ? (
               <FeelingBadge value={day.daySummary.feeling} />

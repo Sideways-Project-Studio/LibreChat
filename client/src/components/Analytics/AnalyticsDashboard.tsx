@@ -10,6 +10,7 @@ import { useAnalysisData } from './useAnalysisData';
 import { useChatExport } from './useChatExport';
 import { useExportDays } from './useExportDays';
 import {
+  categoryBadgeClass,
   formatDisplayDate,
   formatFeeling,
   formatLocalDate,
@@ -146,6 +147,18 @@ export default function AnalyticsDashboard({
                 >
                   Analyze today
                 </DashboardButton>
+                <DashboardButton
+                  type="button"
+                  disabled={!activeDate}
+                  onClick={() => {
+                    if (!activeDate) {
+                      return;
+                    }
+                    void questPanelRef.current?.analyzeDay(activeDate);
+                  }}
+                >
+                  Analyze this day
+                </DashboardButton>
                 {devMode && activeDay ? (
                   <DashboardButton
                     type="button"
@@ -247,6 +260,14 @@ export default function AnalyticsDashboard({
                   {data.metaSummary.summary.feeling != null ? (
                     <FeelingBadge value={data.metaSummary.summary.feeling} />
                   ) : null}
+                  {data.metaSummary.summary.dominant_categories?.map((category) => (
+                    <span
+                      key={category}
+                      className={`rounded-full px-2.5 py-1 text-xs font-medium ${categoryBadgeClass(category)}`}
+                    >
+                      {category}
+                    </span>
+                  ))}
                 </div>
                 {data.metaSummary.summary.overview ? (
                   <p className="text-sm leading-6 text-text-secondary">
@@ -272,13 +293,8 @@ export default function AnalyticsDashboard({
               />
             ) : activeDate ? (
               <div className="rounded-xl border border-border-medium bg-surface-secondary p-4 text-sm text-text-secondary">
-                {formatDisplayDate(activeDate)} has exported chats but no analysis yet.
-                {activeDate === today ? (
-                  <>
-                    {' '}
-                    Click <span className="font-medium text-text-primary">Analyze today</span> above.
-                  </>
-                ) : null}
+                {formatDisplayDate(activeDate)} has exported chats but no analysis yet. Click{' '}
+                <span className="font-medium text-text-primary">Analyze this day</span> above.
               </div>
             ) : null}
           </>

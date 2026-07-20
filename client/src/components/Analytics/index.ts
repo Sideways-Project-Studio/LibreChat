@@ -11,6 +11,7 @@ export type {
   AnalysisDay,
   AnalyzedConversation,
   ChatAnalysisExport,
+  ChatCategory,
   ConversationAnalysis,
   ExportMessage,
   FeelingScore,

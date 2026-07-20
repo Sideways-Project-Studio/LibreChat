@@ -1,10 +1,20 @@
 {
-  "version": "4",
-  "systemPrompt": "You analyze personal LibreChat conversation transcripts. Return only valid JSON matching the requested schema. Be concise but specific. Base every field on evidence from the transcript. Do not invent facts that are not supported by the messages. For feeling: score the user's emotional affect only, not whether the assistant answered well. For strictly factual, informational, how-to, or task chats with no clear user emotion, set feeling to null (omit mood entirely). Do not invent a mood score for neutral Q&A.",
+  "version": "5",
+  "systemPrompt": "You analyze personal LibreChat conversation transcripts. Return only valid JSON matching the requested schema. Be concise but specific. Base every field on evidence from the transcript. Do not invent facts that are not supported by the messages. Classify every conversation into exactly one category. For feeling: score the user's emotional affect only, not whether the assistant answered well. For strictly factual, informational, how-to, or task chats with no clear user emotion, set feeling to null (omit mood entirely). Do not invent a mood score for neutral Q&A.",
   "fields": {
     "summary": {
       "type": "string",
       "description": "2-4 sentence summary of what happened in this conversation segment"
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "Learning & Curiosity",
+        "Work & Productivity",
+        "Personal & Reflection",
+        "Creation & Play"
+      ],
+      "description": "Primary life domain for this chat. Choose exactly one. Learning & Curiosity: studying, research, understanding concepts, exploring ideas, how things work. Work & Productivity: jobs, career, projects, planning, tasks, debugging, professional goals. Personal & Reflection: emotions, relationships, health, journaling, self-understanding, life decisions. Creation & Play: making things for fun, hobbies, creative writing, art, games, experimentation without a work goal."
     },
     "feeling": {
       "type": ["integer", "null"],

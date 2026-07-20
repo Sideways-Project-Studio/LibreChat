@@ -1,4 +1,11 @@
-import type { FeelingScore } from './types';
+import type { ChatCategory, FeelingScore } from './types';
+
+export const CHAT_CATEGORIES: ChatCategory[] = [
+  'Learning & Curiosity',
+  'Work & Productivity',
+  'Personal & Reflection',
+  'Creation & Play',
+];
 
 const FEELING_LABELS: Record<FeelingScore, string> = {
   [-2]: 'Very low',
@@ -51,6 +58,21 @@ export function feelingBadgeClass(value: FeelingScore | number): string {
       return 'bg-text-warning/15 text-text-warning';
     case -2:
       return 'bg-surface-destructive/15 text-text-destructive';
+    default:
+      return 'bg-surface-tertiary text-text-secondary';
+  }
+}
+
+export function categoryBadgeClass(category: string | undefined | null): string {
+  switch (category) {
+    case 'Learning & Curiosity':
+      return 'bg-primary/15 text-primary';
+    case 'Work & Productivity':
+      return 'bg-surface-tertiary text-text-primary';
+    case 'Personal & Reflection':
+      return 'bg-text-warning/15 text-text-warning';
+    case 'Creation & Play':
+      return 'bg-green-500/15 text-green-700 dark:text-green-400';
     default:
       return 'bg-surface-tertiary text-text-secondary';
   }

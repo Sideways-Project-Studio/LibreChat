@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import ChatTranscript from './ChatTranscript';
 import FeelingBadge from './FeelingBadge';
+import { categoryBadgeClass } from './utils';
 import type { AnalyzedConversation, ExportMessage } from './types';
 
 type ConversationRowProps = {
@@ -35,6 +36,13 @@ export default function ConversationRow({
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="font-medium text-text-primary">{conversation.title}</h3>
             <FeelingBadge value={analysis?.feeling} />
+            {analysis?.category ? (
+              <span
+                className={`rounded-full px-2 py-0.5 text-xs font-medium ${categoryBadgeClass(analysis.category)}`}
+              >
+                {analysis.category}
+              </span>
+            ) : null}
             {analysis?.intent ? (
               <span className="rounded-full bg-surface-tertiary px-2 py-0.5 text-xs text-text-secondary">
                 {analysis.intent}

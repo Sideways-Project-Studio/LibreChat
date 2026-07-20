@@ -14,8 +14,9 @@ import {
   useShowMarketplace,
   useNewConvo,
   useElementSize,
+  useLocalStorage,
 } from '~/hooks';
-import { groupConversationsByDate, clearMessagesCache, cn } from '~/utils';
+import { groupConversationsByDate, clearMessagesCache, dateKeys, cn } from '~/utils';
 import FavoritesList from '~/components/Nav/Favorites/FavoritesList';
 import { useActiveJobs } from '~/data-provider';
 import Convo from './Convo';
@@ -154,18 +155,50 @@ const PinnedHeader: FC = memo(() => {
 
 PinnedHeader.displayName = 'PinnedHeader';
 
-const DateLabel: FC<{ groupName: string; isFirst?: boolean }> = memo(({ groupName, isFirst }) => {
+interface DateLabelProps {
+  groupName: string;
+  isFirst?: boolean;
+  isExpanded?: boolean;
+  onToggle?: () => void;
+}
+
+const DateLabel: FC<DateLabelProps> = memo(({ groupName, isFirst, isExpanded = true, onToggle }) => {
   const localize = useLocalize();
+  const label = localize(groupName as TranslationKeys) || groupName;
+  const ariaLabel = localize('com_a11y_chats_date_section', { date: label });
+  const className = cn(
+    'pl-1 pt-1 text-text-secondary',
+    isFirst === true ? 'mt-0' : 'mt-2',
+    onToggle != null &&
+      'group flex w-full items-center gap-1 rounded-lg text-left outline-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-black dark:focus-visible:ring-white',
+  );
+
+  if (onToggle == null) {
+    return (
+      <h2 aria-label={ariaLabel} className={className} style={{ fontSize: '0.7rem' }}>
+        {label}
+      </h2>
+    );
+  }
+
   return (
-    <h2
-      aria-label={localize('com_a11y_chats_date_section', {
-        date: localize(groupName as TranslationKeys) || groupName,
-      })}
-      className={cn('pl-1 pt-1 text-text-secondary', isFirst === true ? 'mt-0' : 'mt-2')}
+    <button
+      type="button"
+      onClick={onToggle}
+      aria-expanded={isExpanded}
+      aria-label={ariaLabel}
+      className={className}
       style={{ fontSize: '0.7rem' }}
     >
-      {localize(groupName as TranslationKeys) || groupName}
-    </h2>
+      <span className="select-none">{label}</span>
+      <ChevronDown
+        className={cn(
+          'h-3 w-3 shrink-0 transition-transform duration-200',
+          isExpanded ? '' : '-rotate-90',
+        )}
+        aria-hidden="true"
+      />
+    </button>
   );
 });
 
@@ -175,7 +208,7 @@ type FlattenedItem =
   | { type: 'favorites' }
   | { type: 'pinned-header' }
   | { type: 'pinned-convo'; convo: TConversation }
-  | { type: 'header'; groupName: string }
+  | { type: 'header'; groupName: string; isExpanded: boolean }
   | { type: 'convo'; convo: TConversation }
   | { type: 'loading' };
 
@@ -202,6 +235,10 @@ const Conversations: FC<ConversationsProps> = ({
     width: listWidth,
     height: listHeight,
   } = useElementSize<HTMLDivElement>();
+  const [collapsedDateGroups, setCollapsedDateGroups] = useLocalStorage<string[]>(
+    'collapsedChatDateGroups',
+    [dateKeys.previous7Days, dateKeys.previous30Days],
+  );
 
   const favoritesContentKeyRef = useRef('');
 
@@ -235,6 +272,17 @@ const Conversations: FC<ConversationsProps> = ({
     [filteredConversations],
   );
 
+  const toggleDateGroup = useCallback(
+    (groupName: string) => {
+      setCollapsedDateGroups(
+        collapsedDateGroups.includes(groupName)
+          ? collapsedDateGroups.filter((name) => name !== groupName)
+          : [...collapsedDateGroups, groupName],
+      );
+    },
+    [collapsedDateGroups, setCollapsedDateGroups],
+  );
+
   const flattenedItems = useMemo(() => {
     const items: FlattenedItem[] = [];
     // Only include favorites row if FavoritesList will render content
@@ -251,8 +299,11 @@ const Conversations: FC<ConversationsProps> = ({
       }
 
       groupedConversations.forEach(([groupName, convos]) => {
-        items.push({ type: 'header', groupName });
-        items.push(...convos.map((convo) => ({ type: 'convo' as const, convo })));
+        const isExpanded = !collapsedDateGroups.includes(groupName);
+        items.push({ type: 'header', groupName, isExpanded });
+        if (isExpanded) {
+          items.push(...convos.map((convo) => ({ type: 'convo' as const, convo })));
+        }
       });
 
       if (isLoading) {
@@ -267,6 +318,7 @@ const Conversations: FC<ConversationsProps> = ({
     isChatsExpanded,
     shouldShowFavorites,
     search.query,
+    collapsedDateGroups,
   ]);
 
   // Store flattenedItems in a ref for keyMapper to access without recreating cache
@@ -295,7 +347,7 @@ const Conversations: FC<ConversationsProps> = ({
           }
           if (item.type === 'header') {
             const firstHeaderIndex = flattenedItemsRef.current[0]?.type === 'favorites' ? 1 : 0;
-            return `header-${item.groupName}-${index === firstHeaderIndex ? 'first' : 'sub'}`;
+            return `header-${item.groupName}-${item.isExpanded ? 'open' : 'closed'}-${index === firstHeaderIndex ? 'first' : 'sub'}`;
           }
           if (item.type === 'convo') {
             return `convo-${item.convo.conversationId}`;
@@ -414,7 +466,12 @@ const Conversations: FC<ConversationsProps> = ({
         const firstHeaderIndex = (flattenedItems[0]?.type === 'favorites' ? 1 : 0) + pinnedOffset;
         return (
           <MeasuredRow key={key} {...rowProps}>
-            <DateLabel groupName={item.groupName} isFirst={index === firstHeaderIndex} />
+            <DateLabel
+              groupName={item.groupName}
+              isFirst={index === firstHeaderIndex}
+              isExpanded={item.isExpanded}
+              onToggle={() => toggleDateGroup(item.groupName)}
+            />
           </MeasuredRow>
         );
       }
@@ -435,7 +492,16 @@ const Conversations: FC<ConversationsProps> = ({
 
       return null;
     },
-    [cache, flattenedItems, moveToTop, toggleNav, isSmallScreen, pinnedConversations, activeJobIds],
+    [
+      cache,
+      flattenedItems,
+      moveToTop,
+      toggleNav,
+      isSmallScreen,
+      pinnedConversations,
+      activeJobIds,
+      toggleDateGroup,
+    ],
   );
 
   const getRowHeight = useCallback(

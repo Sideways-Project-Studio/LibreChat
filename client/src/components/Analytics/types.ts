@@ -1,5 +1,11 @@
 export type FeelingScore = -2 | -1 | 0 | 1 | 2;
 
+export type ChatCategory =
+  | 'Learning & Curiosity'
+  | 'Work & Productivity'
+  | 'Personal & Reflection'
+  | 'Creation & Play';
+
 export type ExportMessage = {
   messageId: string;
   role: string;
@@ -28,6 +34,7 @@ export type ChatsByDayExport = {
 
 export type ConversationAnalysis = {
   summary: string;
+  category?: ChatCategory | string;
   feeling?: FeelingScore | null;
   topics?: string[];
   intent?: string;
@@ -74,6 +81,7 @@ export type DaySummary = {
   summary?: string;
   feeling?: FeelingScore | null;
   themes?: string[];
+  dominant_category?: ChatCategory | string;
   dominant_intent?: string;
   highlights?: string[];
   action_items?: string[];
@@ -100,6 +108,7 @@ export type MetaSummary = {
     overview?: string;
     feeling?: FeelingScore | null;
     themes?: string[];
+    dominant_categories?: Array<ChatCategory | string>;
     dominant_intents?: string[];
     highlights?: string[];
     recurring_topics?: string[];
