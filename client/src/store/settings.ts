@@ -28,6 +28,7 @@ const localStorageAtoms = {
   ),
   keepScreenAwake: atomWithLocalStorage('keepScreenAwake', true),
   newChatSwitchToHistory: atomWithLocalStorage('newChatSwitchToHistory', true),
+  devMode: atomWithLocalStorage('devMode', false),
 
   // Chat settings
   enterToSend: atomWithLocalStorage('enterToSend', true),

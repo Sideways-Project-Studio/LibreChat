@@ -2,6 +2,8 @@ export type QuestType = 'export' | 'analyze' | 'full';
 
 export type QuestStatus = 'queued' | 'running' | 'completed' | 'failed';
 
+export type QuestSource = 'manual' | 'nightly';
+
 export type QuestStep = {
   name: QuestType | 'export' | 'analyze';
   status: QuestStatus | 'queued' | 'skipped';
@@ -22,6 +24,8 @@ export type AnalyticsQuest = {
   timezone: string;
   date: string | null;
   user: string | null;
+  source?: QuestSource;
+  dedupeKey?: string;
   steps: QuestStep[];
   outputs: {
     export: string;
@@ -33,6 +37,7 @@ export type AnalyticsQuest = {
 
 export type QuestListResponse = {
   active: AnalyticsQuest | null;
+  pending?: AnalyticsQuest[];
   quests: AnalyticsQuest[];
 };
 
@@ -42,4 +47,5 @@ export type CreateQuestPayload = {
   timezone?: string;
   date?: string | null;
   user?: string | null;
+  source?: QuestSource;
 };

@@ -3,13 +3,13 @@ const express = require('express');
 const mongoose = require('mongoose');
 const { requireJwtAuth } = require('~/server/middleware');
 const {
-  createAnalyticsQuestService,
+  getAnalyticsQuestService,
 } = require('../../../config/analytics-quest/service');
 
 const router = express.Router();
 
 const repoRoot = path.resolve(__dirname, '..', '..', '..');
-const questService = createAnalyticsQuestService(repoRoot);
+const questService = getAnalyticsQuestService(repoRoot);
 const DEFAULT_TIMEZONE = process.env.TZ || 'Australia/Sydney';
 
 function requireUserId(req, res) {
@@ -127,6 +127,7 @@ router.get('/quests', (req, res) => {
     }
     res.status(200).json({
       active: questService.getActiveQuest(userId),
+      pending: questService.listPending(userId),
       quests: questService.listQuests(userId),
     });
   } catch (error) {
@@ -145,6 +146,8 @@ router.post('/quests', (req, res) => {
     const quest = questService.createQuest({
       ...(req.body || {}),
       user: userId,
+      source: 'manual',
+      skipIfAnalyzed: false,
     });
     res.status(202).json(quest);
   } catch (error) {
@@ -213,3 +216,5 @@ router.get('/quests/:id', (req, res) => {
 });
 
 module.exports = router;
+module.exports.questService = questService;
+module.exports.repoRoot = repoRoot;

@@ -83,6 +83,19 @@ export function formatDisplayDate(value: string): string {
   });
 }
 
+/** Calendar date YYYY-MM-DD in the given IANA timezone (defaults to Australia/Sydney). */
+export function formatLocalDate(
+  timeZone = 'Australia/Sydney',
+  date: Date = new Date(),
+): string {
+  return new Intl.DateTimeFormat('en-CA', {
+    timeZone,
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+  }).format(date);
+}
+
 export function formatDisplayDateTime(value: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) {

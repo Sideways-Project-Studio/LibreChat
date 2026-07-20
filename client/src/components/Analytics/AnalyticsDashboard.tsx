@@ -9,7 +9,13 @@ import { DashboardButton, DashboardSpinner } from './ui';
 import { useAnalysisData } from './useAnalysisData';
 import { useChatExport } from './useChatExport';
 import { useExportDays } from './useExportDays';
-import { formatDisplayDate, formatFeeling, formatTokenCount, formatUsd } from './utils';
+import {
+  formatDisplayDate,
+  formatFeeling,
+  formatLocalDate,
+  formatTokenCount,
+  formatUsd,
+} from './utils';
 import type { ChatAnalysisExport } from './types';
 
 export type AnalyticsDashboardProps = {
@@ -20,6 +26,8 @@ export type AnalyticsDashboardProps = {
   initialData?: ChatAnalysisExport;
   standalone?: boolean;
   enableQuests?: boolean;
+  devMode?: boolean;
+  timezone?: string;
 };
 
 export default function AnalyticsDashboard({
@@ -30,6 +38,8 @@ export default function AnalyticsDashboard({
   initialData,
   standalone = false,
   enableQuests = false,
+  devMode = false,
+  timezone = 'Australia/Sydney',
 }: AnalyticsDashboardProps) {
   const questPanelRef = useRef<QuestPanelHandle>(null);
   const { data, isLoading, error, reload } = useAnalysisData({
@@ -65,6 +75,7 @@ export default function AnalyticsDashboard({
   const activeDate = selectedDate ?? availableDates[0] ?? analysisDates[0] ?? null;
   const activeDay = sortedDays.find((day) => day.date === activeDate) ?? null;
   const hasAnalysis = sortedDays.length > 0;
+  const today = formatLocalDate(timezone);
 
   const refreshAll = () => {
     void reload();
@@ -95,7 +106,9 @@ export default function AnalyticsDashboard({
           <QuestPanel
             ref={questPanelRef}
             questsApiBase={questsApiBase}
+            defaultTimezone={timezone}
             onQuestComplete={refreshAll}
+            showHistory={devMode}
           />
         ) : null}
 
@@ -118,6 +131,7 @@ export default function AnalyticsDashboard({
                     {availableDates.map((date) => (
                       <option key={date} value={date}>
                         {formatDisplayDate(date)}
+                        {date === today ? ' · today' : ''}
                         {analysisDates.includes(date) ? '' : ' · not analyzed'}
                       </option>
                     ))}
@@ -126,6 +140,14 @@ export default function AnalyticsDashboard({
                 <DashboardButton
                   type="button"
                   variant="primary"
+                  onClick={() => {
+                    void questPanelRef.current?.analyzeToday(timezone);
+                  }}
+                >
+                  Analyze today
+                </DashboardButton>
+                <DashboardButton
+                  type="button"
                   disabled={!activeDate}
                   onClick={() => {
                     if (!activeDate) {
@@ -159,6 +181,15 @@ export default function AnalyticsDashboard({
                 <p className="text-sm text-text-secondary">
                   No chat history found for your account yet.
                 </p>
+                <DashboardButton
+                  type="button"
+                  variant="primary"
+                  onClick={() => {
+                    void questPanelRef.current?.analyzeToday(timezone);
+                  }}
+                >
+                  Analyze today
+                </DashboardButton>
                 <DashboardButton type="button" onClick={() => void refreshChatDays()}>
                   Refresh days
                 </DashboardButton>
@@ -188,32 +219,34 @@ export default function AnalyticsDashboard({
 
         {hasAnalysis ? (
           <>
-            <section className="grid gap-3 sm:grid-cols-2">
-              <StatCard
-                label="Analyzed segments"
-                value={`${data?.stats?.analyzedSegments ?? 0}/${data?.stats?.conversationSegments ?? 0}`}
-                hint={`${data?.stats?.daySummaries ?? 0} day summaries`}
-              />
-              <StatCard
-                label="Overall mood"
-                value={formatFeeling(data?.feelingStats?.average)}
-                hint={
-                  data?.feelingStats
-                    ? `range ${data.feelingStats.min} to ${data.feelingStats.max}`
-                    : undefined
-                }
-              />
-              <StatCard
-                label="Analysis tokens"
-                value={formatTokenCount(data?.metaSummary?.usage?.totalTokens)}
-                hint={`${formatTokenCount(data?.metaSummary?.usage?.promptTokens)} prompt`}
-              />
-              <StatCard
-                label="Analysis cost"
-                value={formatUsd(data?.metaSummary?.usage?.costUsd)}
-                hint={data?.metaSummary?.model ? `model ${data.metaSummary.model}` : undefined}
-              />
-            </section>
+            {devMode ? (
+              <section className="grid gap-3 sm:grid-cols-2">
+                <StatCard
+                  label="Analyzed segments"
+                  value={`${data?.stats?.analyzedSegments ?? 0}/${data?.stats?.conversationSegments ?? 0}`}
+                  hint={`${data?.stats?.daySummaries ?? 0} day summaries`}
+                />
+                <StatCard
+                  label="Overall mood"
+                  value={formatFeeling(data?.feelingStats?.average)}
+                  hint={
+                    data?.feelingStats
+                      ? `range ${data.feelingStats.min} to ${data.feelingStats.max}`
+                      : undefined
+                  }
+                />
+                <StatCard
+                  label="Analysis tokens"
+                  value={formatTokenCount(data?.metaSummary?.usage?.totalTokens)}
+                  hint={`${formatTokenCount(data?.metaSummary?.usage?.promptTokens)} prompt`}
+                />
+                <StatCard
+                  label="Analysis cost"
+                  value={formatUsd(data?.metaSummary?.usage?.costUsd)}
+                  hint={data?.metaSummary?.model ? `model ${data.metaSummary.model}` : undefined}
+                />
+              </section>
+            ) : null}
 
             {data?.metaSummary?.summary ? (
               <section className="rounded-xl border border-border-medium bg-surface-secondary p-4">

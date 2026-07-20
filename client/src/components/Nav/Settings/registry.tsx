@@ -123,6 +123,20 @@ export const registry: SettingEntry[] = [
       switchId: 'keepScreenAwake',
     }),
   },
+  // General · Developer
+  {
+    id: 'devMode',
+    tab: GENERAL,
+    section: 'developer',
+    labelKey: 'com_nav_dev_mode',
+    keywords: ['developer', 'debug', 'analytics'],
+    Component: toggleControl({
+      stateAtom: store.devMode,
+      localizationKey: 'com_nav_dev_mode',
+      switchId: 'devMode',
+      hoverCardText: 'com_nav_info_dev_mode',
+    }),
+  },
 
   // Chat · Sending
   {

@@ -6,18 +6,73 @@ const { randomUUID } = require('crypto');
 const QUEST_TYPES = new Set(['export', 'analyze', 'full']);
 const SAFE_USER_ID = /^[a-fA-F0-9]{24}$|^[0-9a-fA-F-]{36}$|^[a-zA-Z0-9_-]{1,128}$/;
 
+let sharedService = null;
+
+function getAnalyticsQuestService(repoRoot) {
+  if (!sharedService) {
+    sharedService = createAnalyticsQuestService(repoRoot);
+  }
+  return sharedService;
+}
+
 function createAnalyticsQuestService(repoRoot) {
   const analysisDir = path.join(repoRoot, 'analysis');
   const questsDir = path.join(analysisDir, 'quests');
   const indexFile = path.join(questsDir, 'index.json');
+  const pendingFile = path.join(questsDir, 'pending.json');
   const exportScript = path.join(repoRoot, 'config', 'export-chats-by-day.js');
   const analyzeScript = path.join(repoRoot, 'config', 'analyze-chats-by-day.js');
 
   let activeQuest = null;
   let activeProcess = null;
+  let draining = false;
 
   function ensureDirs() {
     fs.mkdirSync(questsDir, { recursive: true });
+  }
+
+  function makeDedupeKey(userId, date, type) {
+    return `${userId || 'anon'}:${date || '*'}:${type}`;
+  }
+
+  function readPendingIds() {
+    ensureDirs();
+    if (!fs.existsSync(pendingFile)) {
+      return [];
+    }
+    try {
+      const parsed = JSON.parse(fs.readFileSync(pendingFile, 'utf8'));
+      return Array.isArray(parsed) ? parsed.filter((id) => typeof id === 'string') : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function writePendingIds(ids) {
+    ensureDirs();
+    fs.writeFileSync(pendingFile, `${JSON.stringify(ids, null, 2)}\n`, 'utf8');
+  }
+
+  function appendPendingId(questId) {
+    const ids = readPendingIds();
+    if (!ids.includes(questId)) {
+      ids.push(questId);
+      writePendingIds(ids);
+    }
+  }
+
+  function shiftPendingId() {
+    const ids = readPendingIds();
+    if (ids.length === 0) {
+      return null;
+    }
+    const [nextId, ...rest] = ids;
+    writePendingIds(rest);
+    return nextId;
+  }
+
+  function isWorkerBusy() {
+    return Boolean(activeQuest && ['queued', 'running'].includes(activeQuest.status));
   }
 
   function normalizeUserId(userId) {
@@ -209,11 +264,90 @@ function createAnalyticsQuestService(repoRoot) {
     }
   }
 
-  function createQuest(payload) {
-    if (activeQuest && ['queued', 'running'].includes(activeQuest.status)) {
-      throw new Error('A quest is already running');
+  async function drainPending() {
+    if (draining) {
+      return;
     }
 
+    draining = true;
+    try {
+      while (!isWorkerBusy()) {
+        const nextId = shiftPendingId();
+        if (!nextId) {
+          break;
+        }
+
+        const quest = getQuest(nextId);
+        if (!quest || quest.status !== 'queued') {
+          continue;
+        }
+
+        await executeQuest(quest);
+      }
+    } finally {
+      draining = false;
+    }
+  }
+
+  async function runQuestAndDrain(quest) {
+    await executeQuest(quest);
+    await drainPending();
+  }
+
+  function hasCompletedDayAnalysis(userId, date) {
+    if (!userId || !date) {
+      return false;
+    }
+
+    try {
+      const analysis = readUserAnalysis(userId);
+      const day = (analysis.days || []).find((item) => item.date === date);
+      if (!day) {
+        return false;
+      }
+      if (day.daySummary) {
+        return true;
+      }
+      const conversations = day.conversations || [];
+      if (conversations.length === 0) {
+        return false;
+      }
+      return conversations.every((conversation) => conversation.analysis || conversation.error);
+    } catch {
+      return false;
+    }
+  }
+
+  function findDuplicateQuest(dedupeKey) {
+    if (activeQuest && activeQuest.dedupeKey === dedupeKey) {
+      if (['queued', 'running'].includes(activeQuest.status)) {
+        return activeQuest;
+      }
+    }
+
+    for (const questId of readPendingIds()) {
+      const quest = getQuest(questId);
+      if (quest && quest.dedupeKey === dedupeKey && ['queued', 'running'].includes(quest.status)) {
+        return quest;
+      }
+    }
+
+    return null;
+  }
+
+  function recoverInterruptedQuests() {
+    const quests = readIndex();
+    for (const quest of quests) {
+      if (quest.status === 'running') {
+        quest.status = 'failed';
+        quest.error = quest.error || 'Interrupted by server restart';
+        quest.completedAt = new Date().toISOString();
+        saveQuestRecord(quest);
+      }
+    }
+  }
+
+  function enqueueQuest(payload) {
     const type = payload?.type;
     if (!QUEST_TYPES.has(type)) {
       throw new Error('Quest type must be export, analyze, or full');
@@ -223,7 +357,36 @@ function createAnalyticsQuestService(repoRoot) {
       typeof payload?.date === 'string' && payload.date.trim() ? payload.date.trim() : null;
 
     const userId =
-      typeof payload?.user === 'string' && payload.user.trim() ? payload.user.trim() : null;
+      typeof payload?.user === 'string' && payload.user.trim()
+        ? normalizeUserId(payload.user.trim())
+        : null;
+
+    if (payload?.user && !userId) {
+      throw new Error('Invalid user id');
+    }
+
+    if (
+      payload?.skipIfAnalyzed === true &&
+      questDate &&
+      userId &&
+      hasCompletedDayAnalysis(userId, questDate)
+    ) {
+      return {
+        skipped: true,
+        reason: 'already_analyzed',
+        date: questDate,
+        user: userId,
+      };
+    }
+
+    const dedupeKey = makeDedupeKey(userId, questDate, type);
+    const duplicate = findDuplicateQuest(dedupeKey);
+    if (duplicate) {
+      return duplicate;
+    }
+
+    const source =
+      payload?.source === 'nightly' || payload?.source === 'manual' ? payload.source : 'manual';
 
     const quest = {
       id: randomUUID(),
@@ -236,6 +399,8 @@ function createAnalyticsQuestService(repoRoot) {
       timezone: payload?.timezone || process.env.TZ || 'Australia/Sydney',
       date: questDate,
       user: userId,
+      source,
+      dedupeKey,
       steps:
         type === 'export'
           ? [{ name: 'export', status: 'queued' }]
@@ -249,8 +414,39 @@ function createAnalyticsQuestService(repoRoot) {
     };
 
     saveQuestRecord(quest);
-    void executeQuest(quest);
+
+    if (isWorkerBusy() || draining) {
+      appendPendingId(quest.id);
+      return quest;
+    }
+
+    void runQuestAndDrain(quest);
     return quest;
+  }
+
+  function createQuest(payload) {
+    return enqueueQuest(payload);
+  }
+
+  function listPending(userId) {
+    const safeUserId = normalizeUserId(userId);
+    const pending = [];
+    for (const questId of readPendingIds()) {
+      const quest = getQuest(questId);
+      if (!quest || quest.status !== 'queued') {
+        continue;
+      }
+      if (safeUserId && quest.user !== safeUserId) {
+        continue;
+      }
+      pending.push(quest);
+    }
+    return pending;
+  }
+
+  function startPendingWorker() {
+    recoverInterruptedQuests();
+    void drainPending();
   }
 
   function getQuest(id) {
@@ -289,18 +485,29 @@ function createAnalyticsQuestService(repoRoot) {
   }
 
   function cancelActiveQuest() {
-    if (!activeProcess) {
+    if (!activeProcess && !activeQuest) {
       return false;
     }
-    activeProcess.kill('SIGTERM');
+
+    if (activeProcess) {
+      activeProcess.kill('SIGTERM');
+    }
+
     if (activeQuest) {
       activeQuest.status = 'failed';
       activeQuest.error = 'Quest cancelled';
       activeQuest.completedAt = new Date().toISOString();
       saveQuestRecord(activeQuest);
-      activeQuest = null;
     }
-    activeProcess = null;
+
+    // Keep activeQuest set until executeQuest finally clears it, so the
+    // worker stays "busy" and enqueueQuest appends to pending instead of
+    // starting a second concurrent run.
+    if (!activeProcess) {
+      activeQuest = null;
+      void drainPending();
+    }
+
     return true;
   }
 
@@ -579,18 +786,24 @@ function createAnalyticsQuestService(repoRoot) {
     };
   }
 
+  startPendingWorker();
+
   return {
     createQuest,
+    enqueueQuest,
     getQuest,
     listQuests,
+    listPending,
     getActiveQuest,
     cancelActiveQuest,
     clearDayAnalysis,
+    hasCompletedDayAnalysis,
     userExportPath,
     userAnalysisPath,
     normalizeUserId,
     readUserExport,
     readUserAnalysis,
+    startPendingWorker,
   };
 }
 
@@ -623,7 +836,7 @@ function sendJson(response, statusCode, payload) {
 
 function createAnalyticsQuestMiddleware(repoRoot) {
   require('dotenv').config({ path: path.join(repoRoot, '.env') });
-  const service = createAnalyticsQuestService(repoRoot);
+  const service = getAnalyticsQuestService(repoRoot);
 
   return async function analyticsQuestMiddleware(request, response, next) {
     if (!request.url?.startsWith('/api/quests')) {
@@ -637,6 +850,7 @@ function createAnalyticsQuestMiddleware(repoRoot) {
       if (url.pathname === '/api/quests' && request.method === 'GET') {
         sendJson(response, 200, {
           active: service.getActiveQuest(),
+          pending: service.listPending(),
           quests: service.listQuests(),
         });
         return;
@@ -686,5 +900,6 @@ function createAnalyticsQuestMiddleware(repoRoot) {
 
 module.exports = {
   createAnalyticsQuestService,
+  getAnalyticsQuestService,
   createAnalyticsQuestMiddleware,
 };

@@ -2,11 +2,12 @@ import { forwardRef, useImperativeHandle, useState } from 'react';
 import { Square } from 'lucide-react';
 import { DashboardButton, DashboardSpinner } from './ui';
 import { useQuestRunner } from './useQuestRunner';
-import { formatDisplayDate, parseQuestLogSummary, stripAnsi } from './utils';
+import { formatDisplayDate, formatLocalDate, parseQuestLogSummary, stripAnsi } from './utils';
 import type { AnalyticsQuest, QuestType } from './quest-types';
 
 export type QuestPanelHandle = {
   analyzeDay: (date: string) => Promise<void>;
+  analyzeToday: (timeZone?: string) => Promise<void>;
   clearDay: (date: string) => Promise<void>;
   exportAll: () => Promise<void>;
 };
@@ -14,7 +15,9 @@ export type QuestPanelHandle = {
 type QuestPanelProps = {
   onQuestComplete?: () => void;
   defaultModel?: string;
+  defaultTimezone?: string;
   questsApiBase?: string;
+  showHistory?: boolean;
 };
 
 function questLabel(type: QuestType, date: string | null): string {
@@ -50,7 +53,9 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
   {
     onQuestComplete,
     defaultModel = 'openai/gpt-4o-mini',
+    defaultTimezone = 'Australia/Sydney',
     questsApiBase = '/api/quests',
+    showHistory = false,
   },
   ref,
 ) {
@@ -58,20 +63,22 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
   const [isStarting, setIsStarting] = useState(false);
   const [isClearing, setIsClearing] = useState(false);
 
-  const { quests, activeQuest, isLoading, error, startQuest, cancelQuest, clearDay } = useQuestRunner({
-    apiBase: questsApiBase,
-    onQuestComplete: () => {
-      onQuestComplete?.();
-    },
-  });
+  const { quests, pending, activeQuest, isLoading, error, startQuest, cancelQuest, clearDay } =
+    useQuestRunner({
+      apiBase: questsApiBase,
+      onQuestComplete: () => {
+        onQuestComplete?.();
+      },
+    });
 
   const isBusy = Boolean(activeQuest && ['queued', 'running'].includes(activeQuest.status));
+  const pendingCount = pending.length;
 
   const runAnalyzeDay = async (date: string) => {
     setActionError(null);
     setIsStarting(true);
     try {
-      await startQuest('analyze', { model: defaultModel, date });
+      await startQuest('analyze', { model: defaultModel, date, timezone: defaultTimezone });
     } catch (startError) {
       setActionError(startError instanceof Error ? startError.message : 'Failed to start quest');
     } finally {
@@ -79,11 +86,15 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
     }
   };
 
+  const runAnalyzeToday = async (timeZone = defaultTimezone) => {
+    await runAnalyzeDay(formatLocalDate(timeZone));
+  };
+
   const runExportAll = async () => {
     setActionError(null);
     setIsStarting(true);
     try {
-      await startQuest('export', { model: defaultModel });
+      await startQuest('export', { model: defaultModel, timezone: defaultTimezone });
     } catch (startError) {
       setActionError(startError instanceof Error ? startError.message : 'Failed to start quest');
     } finally {
@@ -113,14 +124,16 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
 
   useImperativeHandle(ref, () => ({
     analyzeDay: runAnalyzeDay,
+    analyzeToday: runAnalyzeToday,
     clearDay: runClearDay,
     exportAll: runExportAll,
   }));
 
   const showPanel =
     Boolean(activeQuest) ||
-    isLoading ||
-    (quests ?? []).length > 0 ||
+    pendingCount > 0 ||
+    (showHistory && isLoading) ||
+    (showHistory && (quests ?? []).length > 0) ||
     Boolean(error) ||
     Boolean(actionError);
 
@@ -134,6 +147,14 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
         <div className="mb-3 rounded-lg border border-border-destructive bg-surface-destructive/10 px-3 py-2 text-sm text-text-destructive">
           {actionError || error}
         </div>
+      ) : null}
+
+      {pendingCount > 0 ? (
+        <p className="mb-3 text-sm text-text-secondary">
+          {pendingCount === 1
+            ? '1 analyze job queued behind the current run.'
+            : `${pendingCount} analyze jobs queued behind the current run.`}
+        </p>
       ) : null}
 
       {activeQuest ? (
@@ -186,7 +207,21 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
         </div>
       ) : null}
 
-      {!activeQuest && (quests ?? []).length > 0 ? (
+      {!activeQuest && pendingCount > 0 ? (
+        <div className="rounded-lg border border-border-medium bg-surface-primary p-4">
+          <div className="mb-2 flex items-center gap-2">
+            <span className="font-medium text-text-primary">Queued</span>
+            <DashboardSpinner />
+          </div>
+          <ul className="space-y-1 text-sm text-text-secondary">
+            {pending.slice(0, 5).map((quest) => (
+              <li key={quest.id}>{questLabel(quest.type, quest.date)}</li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+
+      {!activeQuest && showHistory && (quests ?? []).length > 0 ? (
         <div>
           <h3 className="mb-2 text-sm font-medium text-text-primary">Recent quests</h3>
           <div className="space-y-2">
@@ -210,7 +245,7 @@ const QuestPanel = forwardRef<QuestPanelHandle, QuestPanelProps>(function QuestP
         </div>
       ) : null}
 
-      {isLoading && !activeQuest ? (
+      {isLoading && showHistory && !activeQuest ? (
         <div className="flex items-center gap-2 text-sm text-text-secondary">
           <DashboardSpinner />
           Loading quest history...

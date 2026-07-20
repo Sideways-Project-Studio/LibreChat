@@ -10,6 +10,7 @@ type UseQuestRunnerOptions = {
 
 type UseQuestRunnerResult = {
   quests: AnalyticsQuest[];
+  pending: AnalyticsQuest[];
   activeQuest: AnalyticsQuest | null;
   isLoading: boolean;
   error: string | null;
@@ -25,6 +26,7 @@ export function useQuestRunner({
   onQuestComplete,
 }: UseQuestRunnerOptions = {}): UseQuestRunnerResult {
   const [quests, setQuests] = useState<AnalyticsQuest[]>([]);
+  const [pending, setPending] = useState<AnalyticsQuest[]>([]);
   const [activeQuest, setActiveQuest] = useState<AnalyticsQuest | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -35,7 +37,9 @@ export function useQuestRunner({
     try {
       const payload = await request.get<QuestListResponse>(apiBase);
       const nextQuests = Array.isArray(payload?.quests) ? payload.quests : [];
+      const nextPending = Array.isArray(payload?.pending) ? payload.pending : [];
       setQuests(nextQuests);
+      setPending(nextPending);
 
       const previousActiveId = previousActiveIdRef.current;
       const nextActive = payload?.active ?? null;
@@ -60,8 +64,10 @@ export function useQuestRunner({
     void refresh();
   }, [refresh]);
 
+  const shouldPoll = Boolean(activeQuest) || pending.length > 0;
+
   useEffect(() => {
-    if (!activeQuest) {
+    if (!shouldPoll) {
       return;
     }
 
@@ -70,7 +76,7 @@ export function useQuestRunner({
     }, pollMs);
 
     return () => window.clearInterval(timer);
-  }, [activeQuest, pollMs, refresh]);
+  }, [shouldPoll, pollMs, refresh]);
 
   const startQuest = useCallback(
     async (type: QuestType, options: Omit<CreateQuestPayload, 'type'> = {}) => {
@@ -112,6 +118,7 @@ export function useQuestRunner({
 
   return {
     quests,
+    pending,
     activeQuest,
     isLoading,
     error,

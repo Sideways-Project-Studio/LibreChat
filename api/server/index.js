@@ -26,9 +26,13 @@ const {
   maybeInjectQueryDevtoolsBootstrap,
   preAuthTenantMiddleware,
   setupGracefulShutdown,
+  registerShutdownTask,
   updateInterfacePermissions,
 } = require('@librechat/api');
 const { connectDb, indexSync } = require('~/db');
+const {
+  startAnalyticsAutoAnalyzeScheduler,
+} = require('../../config/analytics-quest/scheduler');
 const {
   updateAccessPermissions,
   sweepOrphanedPreviews,
@@ -326,6 +330,16 @@ const startServer = async () => {
       if (inspectFlags || isEnabled(process.env.MEM_DIAG)) {
         memoryDiagnostics.start();
       }
+
+      startAnalyticsAutoAnalyzeScheduler({
+        repoRoot: path.resolve(__dirname, '..', '..'),
+        timezone: process.env.TZ || 'Australia/Sydney',
+        at: process.env.ANALYTICS_AUTO_ANALYZE_AT || '23:59',
+        enabled: isEnabled(process.env.ANALYTICS_AUTO_ANALYZE),
+        logger,
+        registerShutdownTask,
+      });
+
       serverReady = true;
       logger.info('Server readiness checks passing.');
     } catch (initErr) {

@@ -15,6 +15,7 @@ createRoot(rootElement).render(
   <AnalyticsDashboard
     standalone
     enableQuests
+    devMode
     dataUrl="/data/chat-analysis.json"
     exportDataUrl="/data/chats-by-day.json"
     questsApiBase="/api/quests"
