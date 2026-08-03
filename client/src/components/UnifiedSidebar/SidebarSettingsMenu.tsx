@@ -2,15 +2,12 @@ import { memo } from 'react';
 import * as Menu from '@ariakit/react/menu';
 import { Settings2 } from 'lucide-react';
 import { Switch, TooltipAnchor } from '@librechat/client';
-import ModelSelector from '~/components/Chat/Menus/Endpoints/ModelSelector';
-import { useGetStartupConfig } from '~/data-provider';
 import { useLocalize } from '~/hooks';
 import useSidebarMenuToggles from '~/hooks/Nav/useSidebarMenuToggles';
 import { isSidebarMenuHidden } from '~/hooks/Nav/sidebarMenus';
 
 function SidebarSettingsMenu() {
   const localize = useLocalize();
-  const { data: startupConfig } = useGetStartupConfig();
   const {
     availableToggles,
     hiddenMenus,
@@ -40,9 +37,7 @@ function SidebarSettingsMenu() {
         style={{ transformOrigin: 'left bottom', translate: '4px 0' }}
       >
         <div className="max-h-[60vh] overflow-y-auto py-1">
-          <ModelSelector startupConfig={startupConfig} />
-
-          <div className="flex items-center justify-between gap-3 border-t border-border-light px-3 py-2">
+          <div className="flex items-center justify-between gap-3 px-3 py-2">
             <span id="sidebar-advanced-features-label" className="text-sm font-medium">
               {localize('com_nav_sidebar_advanced_features')}
             </span>

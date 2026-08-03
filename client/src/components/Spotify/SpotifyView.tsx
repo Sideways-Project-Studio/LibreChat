@@ -1,0 +1,307 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Music2, ExternalLink, RefreshCw, Unplug } from 'lucide-react';
+import { useMediaQuery, useToastContext } from '@librechat/client';
+import type { SpotifyListen } from 'librechat-data-provider';
+import {
+  useSpotifyStatusQuery,
+  useSpotifyListensQuery,
+  useSpotifyImportMutation,
+  useSpotifyConnectMutation,
+  useSpotifyDisconnectMutation,
+} from '~/data-provider';
+import OpenSidebar from '~/components/Chat/Menus/OpenSidebar';
+import { useLocalize } from '~/hooks';
+
+const DEFAULT_HOURS = 24;
+const MIN_HOURS = 1;
+const MAX_HOURS = 168;
+
+export default function SpotifyView() {
+  const localize = useLocalize();
+  const { showToast } = useToastContext();
+  const [hours, setHours] = useState(DEFAULT_HOURS);
+  const popupRef = useRef<Window | null>(null);
+  const popupTimerRef = useRef<number | null>(null);
+  const statusQuery = useSpotifyStatusQuery();
+  const listensQuery = useSpotifyListensQuery(hours, statusQuery.data?.connected === true);
+  const connectMutation = useSpotifyConnectMutation();
+  const disconnectMutation = useSpotifyDisconnectMutation();
+  const importMutation = useSpotifyImportMutation();
+
+  const stopPopupPolling = useCallback(() => {
+    if (popupTimerRef.current != null) {
+      window.clearInterval(popupTimerRef.current);
+      popupTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      stopPopupPolling();
+      popupRef.current?.close();
+    };
+  }, [stopPopupPolling]);
+
+  const connect = async () => {
+    try {
+      const { authorizationUrl } = await connectMutation.mutateAsync();
+      const popup = window.open(
+        authorizationUrl,
+        'spotify-oauth',
+        'popup=yes,width=520,height=720',
+      );
+      if (!popup) {
+        showToast({ status: 'error', message: localize('com_spotify_popup_blocked') });
+        return;
+      }
+
+      popupRef.current = popup;
+      stopPopupPolling();
+      popupTimerRef.current = window.setInterval(() => {
+        if (!popup.closed) {
+          return;
+        }
+        stopPopupPolling();
+        popupRef.current = null;
+        statusQuery.refetch();
+      }, 500);
+    } catch {
+      showToast({ status: 'error', message: localize('com_spotify_connect_error') });
+    }
+  };
+
+  const disconnect = async () => {
+    try {
+      await disconnectMutation.mutateAsync();
+      showToast({ status: 'success', message: localize('com_spotify_disconnected') });
+    } catch {
+      showToast({ status: 'error', message: localize('com_spotify_disconnect_error') });
+    }
+  };
+
+  const importListens = async () => {
+    try {
+      const result = await importMutation.mutateAsync({ hours });
+      showToast({
+        status: 'success',
+        message: localize('com_spotify_import_result', {
+          imported: result.imported,
+          existing: result.existing,
+        }),
+      });
+    } catch {
+      showToast({ status: 'error', message: localize('com_spotify_import_error') });
+    }
+  };
+
+  const isBusy =
+    connectMutation.isLoading || disconnectMutation.isLoading || importMutation.isLoading;
+
+  return (
+    <main className="flex h-full w-full flex-col overflow-y-auto bg-presentation">
+      <MobileSidebarToggle />
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 py-8 md:px-8">
+        <header className="flex flex-col gap-2">
+          <div className="flex items-center gap-3">
+            <div className="rounded-full bg-green-500/15 p-3 text-green-600 dark:text-green-400">
+              <Music2 aria-hidden="true" className="h-6 w-6" />
+            </div>
+            <div>
+              <h1 className="text-2xl font-semibold text-text-primary">
+                {localize('com_spotify_title')}
+              </h1>
+              <p className="text-sm text-text-secondary">{localize('com_spotify_description')}</p>
+            </div>
+          </div>
+        </header>
+
+        {statusQuery.isLoading && <DashboardMessage text={localize('com_ui_loading')} />}
+
+        {statusQuery.isError && (
+          <DashboardMessage text={localize('com_spotify_status_error')} tone="error" />
+        )}
+
+        {statusQuery.data && !statusQuery.data.configured && (
+          <DashboardMessage text={localize('com_spotify_not_configured')} tone="warning" />
+        )}
+
+        {statusQuery.data?.configured && !statusQuery.data.connected && (
+          <section className="rounded-2xl border border-border-light bg-surface-primary p-6">
+            <h2 className="text-lg font-medium text-text-primary">
+              {localize('com_spotify_connect_heading')}
+            </h2>
+            <p className="mt-2 max-w-2xl text-sm text-text-secondary">
+              {localize('com_spotify_connect_description')}
+            </p>
+            <button
+              type="button"
+              disabled={isBusy}
+              onClick={connect}
+              className="mt-5 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {localize('com_spotify_connect')}
+            </button>
+          </section>
+        )}
+
+        {statusQuery.data?.connected && (
+          <>
+            <section className="flex flex-col gap-4 rounded-2xl border border-border-light bg-surface-primary p-5 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <label
+                  htmlFor="spotify-hours"
+                  className="block text-sm font-medium text-text-primary"
+                >
+                  {localize('com_spotify_hours_label')}
+                </label>
+                <p className="mt-1 text-xs text-text-secondary">
+                  {localize('com_spotify_limit_notice')}
+                </p>
+                <input
+                  id="spotify-hours"
+                  type="number"
+                  min={MIN_HOURS}
+                  max={MAX_HOURS}
+                  value={hours}
+                  onChange={(event) => {
+                    const value = Number(event.target.value);
+                    if (Number.isInteger(value)) {
+                      setHours(Math.min(Math.max(value, MIN_HOURS), MAX_HOURS));
+                    }
+                  }}
+                  className="mt-3 w-28 rounded-lg border border-border-medium bg-surface-secondary px-3 py-2 text-text-primary"
+                />
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={importListens}
+                  className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-4 py-2 text-sm font-medium text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <RefreshCw
+                    aria-hidden="true"
+                    className={`h-4 w-4 ${importMutation.isLoading ? 'animate-spin' : ''}`}
+                  />
+                  {localize('com_spotify_import')}
+                </button>
+                <button
+                  type="button"
+                  disabled={isBusy}
+                  onClick={disconnect}
+                  className="inline-flex items-center gap-2 rounded-lg border border-border-medium px-4 py-2 text-sm font-medium text-text-primary hover:bg-surface-secondary disabled:cursor-not-allowed disabled:opacity-60"
+                >
+                  <Unplug aria-hidden="true" className="h-4 w-4" />
+                  {localize('com_spotify_disconnect')}
+                </button>
+              </div>
+            </section>
+
+            <section aria-labelledby="spotify-recent-heading">
+              <h2
+                id="spotify-recent-heading"
+                className="mb-3 text-lg font-medium text-text-primary"
+              >
+                {localize('com_spotify_recent')}
+              </h2>
+              {listensQuery.isLoading && <DashboardMessage text={localize('com_ui_loading')} />}
+              {listensQuery.isError && (
+                <DashboardMessage text={localize('com_spotify_history_error')} tone="error" />
+              )}
+              {listensQuery.data?.listens.length === 0 && (
+                <DashboardMessage text={localize('com_spotify_empty')} />
+              )}
+              {listensQuery.data && listensQuery.data.listens.length > 0 && (
+                <ul className="grid gap-3">
+                  {listensQuery.data.listens.map((listen) => (
+                    <ListenRow key={listen._id} listen={listen} />
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
+      </div>
+    </main>
+  );
+}
+
+function ListenRow({ listen }: { listen: SpotifyListen }) {
+  const playedAt = new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(listen.playedAt));
+  const content = (
+    <>
+      {listen.album.imageUrl ? (
+        <img
+          src={listen.album.imageUrl}
+          alt=""
+          loading="lazy"
+          className="h-14 w-14 shrink-0 rounded-md object-cover"
+        />
+      ) : (
+        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-surface-secondary">
+          <Music2 aria-hidden="true" className="h-5 w-5 text-text-secondary" />
+        </div>
+      )}
+      <div className="min-w-0 flex-1">
+        <p className="truncate font-medium text-text-primary">{listen.trackName}</p>
+        <p className="truncate text-sm text-text-secondary">
+          {listen.artists.map((artist) => artist.name).join(', ')}
+        </p>
+        <p className="mt-1 text-xs text-text-secondary">{playedAt}</p>
+      </div>
+      {listen.externalUrl && (
+        <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0 text-text-secondary" />
+      )}
+    </>
+  );
+
+  return (
+    <li className="rounded-xl border border-border-light bg-surface-primary">
+      {listen.externalUrl ? (
+        <a
+          href={listen.externalUrl}
+          target="_blank"
+          rel="noreferrer"
+          className="flex items-center gap-4 p-3"
+        >
+          {content}
+        </a>
+      ) : (
+        <div className="flex items-center gap-4 p-3">{content}</div>
+      )}
+    </li>
+  );
+}
+
+function DashboardMessage({
+  text,
+  tone = 'neutral',
+}: {
+  text: string;
+  tone?: 'neutral' | 'warning' | 'error';
+}) {
+  let toneClass = 'border-border-light text-text-secondary';
+  if (tone === 'error') {
+    toneClass = 'border-red-500/30 text-red-600 dark:text-red-400';
+  } else if (tone === 'warning') {
+    toneClass = 'border-amber-500/30 text-amber-700 dark:text-amber-400';
+  }
+  return (
+    <div className={`rounded-xl border bg-surface-primary p-5 text-sm ${toneClass}`}>{text}</div>
+  );
+}
+
+function MobileSidebarToggle() {
+  const isSmallScreen = useMediaQuery('(max-width: 768px)');
+  if (!isSmallScreen) {
+    return null;
+  }
+  return (
+    <div className="flex shrink-0 items-center px-4 pt-3">
+      <OpenSidebar />
+    </div>
+  );
+}

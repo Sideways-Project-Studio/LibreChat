@@ -59,6 +59,8 @@ export enum QueryKeys {
   banner = 'banner',
   /* Memories */
   memories = 'memories',
+  spotifyStatus = 'spotifyStatus',
+  spotifyListens = 'spotifyListens',
   principalSearch = 'principalSearch',
   accessRoles = 'accessRoles',
   resourcePermissions = 'resourcePermissions',
@@ -117,6 +119,9 @@ export enum MutationKeys {
   enableTwoFactor = 'enableTwoFactor',
   verifyTwoFactor = 'verifyTwoFactor',
   updateMemoryPreferences = 'updateMemoryPreferences',
+  spotifyConnect = 'spotifyConnect',
+  spotifyDisconnect = 'spotifyDisconnect',
+  spotifyImport = 'spotifyImport',
   createProject = 'createProject',
   updateProject = 'updateProject',
   deleteProject = 'deleteProject',

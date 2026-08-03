@@ -30,9 +30,7 @@ const {
   updateInterfacePermissions,
 } = require('@librechat/api');
 const { connectDb, indexSync } = require('~/db');
-const {
-  startAnalyticsAutoAnalyzeScheduler,
-} = require('../../config/analytics-quest/scheduler');
+const { startAnalyticsAutoAnalyzeScheduler } = require('../../config/analytics-quest/scheduler');
 const {
   updateAccessPermissions,
   sweepOrphanedPreviews,
@@ -279,6 +277,7 @@ const startServer = async () => {
   app.use('/api/mcp', routes.mcp);
   app.use('/api/rum', routes.rum);
   app.use('/api/analytics', routes.analytics);
+  app.use('/api/spotify', routes.spotify);
 
   app.use('/metrics', metricsRouter);
 

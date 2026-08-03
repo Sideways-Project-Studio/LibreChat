@@ -12,6 +12,7 @@ export const SIDEBAR_MENU_IDS = {
   parameters: 'parameters',
   mcp: 'mcp-builder',
   analytics: 'analytics',
+  spotify: 'spotify',
 } as const;
 
 export type SidebarMenuId = (typeof SIDEBAR_MENU_IDS)[keyof typeof SIDEBAR_MENU_IDS];

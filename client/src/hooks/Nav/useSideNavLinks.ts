@@ -7,6 +7,7 @@ import {
   Brain,
   Bookmark,
   BarChart3,
+  Music2,
   NotebookPen,
   ScrollText,
   ArrowRightToLine,
@@ -22,11 +23,7 @@ import {
 } from 'librechat-data-provider';
 import type { TInterfaceConfig, TEndpointsConfig } from 'librechat-data-provider';
 import type { NavLink } from '~/common';
-import {
-  useAgentCapabilities,
-  useGetAgentsConfig,
-  useHasAccess,
-} from '~/hooks';
+import { useAgentCapabilities, useGetAgentsConfig, useHasAccess } from '~/hooks';
 import useMcpSidebarAvailable from '~/hooks/Nav/useMcpSidebarAvailable';
 import { isSidebarMenuHidden, SIDEBAR_MENU_IDS } from '~/hooks/Nav/sidebarMenus';
 import MCPBuilderPanel from '~/components/SidePanel/MCPBuilder/MCPBuilderPanel';
@@ -153,11 +150,7 @@ export default function useSideNavLinks({
       });
     }
 
-    if (
-      hasAccessToMemories &&
-      hasAccessToReadMemories &&
-      !isHidden(SIDEBAR_MENU_IDS.memories)
-    ) {
+    if (hasAccessToMemories && hasAccessToReadMemories && !isHidden(SIDEBAR_MENU_IDS.memories)) {
       links.push({
         title: 'com_ui_memories',
         label: '',
@@ -220,6 +213,16 @@ export default function useSideNavLinks({
       id: SIDEBAR_MENU_IDS.analytics,
       onClick: () => {
         navigate('/analytics');
+      },
+    });
+
+    links.push({
+      title: 'com_ui_spotify',
+      label: '',
+      icon: Music2,
+      id: SIDEBAR_MENU_IDS.spotify,
+      onClick: () => {
+        navigate('/spotify');
       },
     });
 

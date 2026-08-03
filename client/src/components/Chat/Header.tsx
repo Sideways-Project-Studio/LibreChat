@@ -60,6 +60,7 @@ function Header() {
                 !isSmallScreen ? 'transition-all duration-200 ease-in-out' : '',
               )}
             >
+              <ModelSelector startupConfig={startupConfig} />
               {interfaceConfig.presets === true && interfaceConfig.modelSelect && <PresetsMenu />}
               {showBookmarks && <BookmarkMenu />}
               {hasAccessToMultiConvo === true && <AddMultiConvo />}

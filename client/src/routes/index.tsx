@@ -46,6 +46,11 @@ const loadAnalyticsView = () =>
     Component: m.default,
   }));
 
+const loadSpotifyView = () =>
+  import('~/components/Spotify/SpotifyView').then((m) => ({
+    Component: m.default,
+  }));
+
 const loadProjectsView = () =>
   import('~/components/Projects').then((m) => ({
     Component: m.ProjectsView,
@@ -170,6 +175,10 @@ export const router = createBrowserRouter(
             {
               path: 'analytics',
               lazy: loadAnalyticsView,
+            },
+            {
+              path: 'spotify',
+              lazy: loadSpotifyView,
             },
             {
               path: 'projects',

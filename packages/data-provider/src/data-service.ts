@@ -35,6 +35,28 @@ export function updateFavorites(favorites: q.TUserFavorite[]): Promise<q.TUserFa
   return request.post(`${endpoints.apiBaseUrl()}/api/user/settings/favorites`, { favorites });
 }
 
+export function getSpotifyStatus(): Promise<t.SpotifyStatusResponse> {
+  return request.get(endpoints.spotifyStatus());
+}
+
+export function connectSpotify(): Promise<t.SpotifyConnectResponse> {
+  return request.get(endpoints.spotifyConnect());
+}
+
+export function disconnectSpotify(): Promise<{ connected: false }> {
+  return request.delete(endpoints.spotifyConnection());
+}
+
+export function importSpotifyListens(
+  payload: t.SpotifyImportRequest,
+): Promise<t.SpotifyImportResponse> {
+  return request.post(endpoints.spotifyImport(), payload);
+}
+
+export function getSpotifyListens(hours: number): Promise<t.SpotifyListensResponse> {
+  return request.get(endpoints.spotifyListens(hours));
+}
+
 /**
  * Skill favorites (star-a-skill). The backend route is phase 2 — see the
  * original UI PR for the client surface. Until then, these resolve with
