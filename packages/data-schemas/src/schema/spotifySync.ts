@@ -3,6 +3,16 @@ import type { ISpotifySyncLog } from '~/types';
 
 const THIRTY_DAYS_SECONDS = 30 * 24 * 60 * 60;
 
+const providerStatsSchema = new Schema(
+  {
+    matched: { type: Number, required: true },
+    missing: { type: Number, required: true },
+    failed: { type: Number, required: true },
+    skipped: { type: Number, required: true },
+  },
+  { _id: false },
+);
+
 const spotifySyncSchema: Schema<ISpotifySyncLog> = new Schema<ISpotifySyncLog>({
   userId: {
     type: Schema.Types.ObjectId,
@@ -23,6 +33,9 @@ const spotifySyncSchema: Schema<ISpotifySyncLog> = new Schema<ISpotifySyncLog>({
   imported: { type: Number, required: true, default: 0 },
   existing: { type: Number, required: true, default: 0 },
   fetched: { type: Number, required: true, default: 0 },
+  reccoStats: providerStatsSchema,
+  lastFmStats: providerStatsSchema,
+  bothMatched: Number,
   error: String,
   syncedAt: { type: Date, required: true, default: Date.now },
   tenantId: { type: String, index: true },

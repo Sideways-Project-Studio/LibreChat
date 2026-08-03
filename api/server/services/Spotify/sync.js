@@ -16,6 +16,8 @@ function initializeSpotifySync() {
     listSpotifySyncUsers: db.listSpotifySyncUsers,
     upsertSpotifyListens: db.upsertSpotifyListens,
     createSpotifySyncLog: db.createSpotifySyncLog,
+    getSpotifyVibes: db.getSpotifyVibes,
+    upsertSpotifyVibe: db.upsertSpotifyVibe,
   });
   return scheduler;
 }

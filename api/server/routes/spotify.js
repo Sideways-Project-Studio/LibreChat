@@ -9,6 +9,8 @@ const {
   getSpotifyListens,
   createSpotifySyncLog,
   getSpotifySyncLogs,
+  getSpotifyVibes,
+  upsertSpotifyVibe,
 } = require('~/models');
 const { requireJwtAuth } = require('~/server/middleware');
 
@@ -22,6 +24,8 @@ const handlers = createSpotifyHandlers({
   getSpotifyListens,
   createSpotifySyncLog,
   getSpotifySyncLogs,
+  getSpotifyVibes,
+  upsertSpotifyVibe,
 });
 
 router.get('/status', requireJwtAuth, handlers.status);

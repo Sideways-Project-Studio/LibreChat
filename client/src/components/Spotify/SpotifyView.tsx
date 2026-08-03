@@ -286,6 +286,28 @@ function SyncLogRow({ log }: { log: SpotifySyncLog }) {
           <p className="truncate text-xs text-red-600 dark:text-red-400">{log.error}</p>
         )}
         <p className="text-xs text-text-secondary">{source}</p>
+        {log.reccoStats && (
+          <p className="text-xs text-text-secondary">
+            {localize('com_spotify_provider_stats', {
+              provider: 'ReccoBeats',
+              matched: log.reccoStats.matched,
+              missing: log.reccoStats.missing,
+              failed: log.reccoStats.failed,
+              skipped: log.reccoStats.skipped,
+            })}
+          </p>
+        )}
+        {log.lastFmStats && (
+          <p className="text-xs text-text-secondary">
+            {localize('com_spotify_provider_stats', {
+              provider: 'Last.fm',
+              matched: log.lastFmStats.matched,
+              missing: log.lastFmStats.missing,
+              failed: log.lastFmStats.failed,
+              skipped: log.lastFmStats.skipped,
+            })}
+          </p>
+        )}
       </div>
       <time dateTime={log.syncedAt} className="shrink-0 text-right text-xs text-text-secondary">
         {syncedAt}
@@ -294,52 +316,229 @@ function SyncLogRow({ log }: { log: SpotifySyncLog }) {
   );
 }
 
+function formatDuration(durationMs: number): string {
+  const totalSeconds = Math.max(0, Math.round(durationMs / 1000));
+  const minutes = Math.floor(totalSeconds / 60);
+  const seconds = totalSeconds % 60;
+  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
+function formatPercent(value: number): string {
+  return `${Math.round(value * 100)}%`;
+}
+
+function formatKey(key: number, mode: number): string {
+  const notes = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'];
+  const note = notes[key] ?? String(key);
+  return `${note} ${mode === 1 ? 'Major' : 'Minor'}`;
+}
+
+function formatCount(value: number): string {
+  return new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value);
+}
+
 function ListenRow({ listen }: { listen: SpotifyListen }) {
+  const localize = useLocalize();
   const playedAt = new Intl.DateTimeFormat(undefined, {
     dateStyle: 'medium',
     timeStyle: 'short',
   }).format(new Date(listen.playedAt));
-  const content = (
-    <>
-      {listen.album.imageUrl ? (
-        <img
-          src={listen.album.imageUrl}
-          alt=""
-          loading="lazy"
-          className="h-14 w-14 shrink-0 rounded-md object-cover"
-        />
-      ) : (
-        <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-surface-secondary">
-          <Music2 aria-hidden="true" className="h-5 w-5 text-text-secondary" />
-        </div>
-      )}
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium text-text-primary">{listen.trackName}</p>
-        <p className="truncate text-sm text-text-secondary">
-          {listen.artists.map((artist) => artist.name).join(', ')}
-        </p>
-        <p className="mt-1 text-xs text-text-secondary">{playedAt}</p>
-      </div>
-      {listen.externalUrl && (
-        <ExternalLink aria-hidden="true" className="h-4 w-4 shrink-0 text-text-secondary" />
-      )}
-    </>
-  );
+  let vibeLabel = '';
+  if (listen.vibe?.summary?.label === 'happy') {
+    vibeLabel = localize('com_spotify_vibe_happy');
+  } else if (listen.vibe?.summary?.label === 'calm') {
+    vibeLabel = localize('com_spotify_vibe_calm');
+  } else if (listen.vibe?.summary?.label === 'intense') {
+    vibeLabel = localize('com_spotify_vibe_intense');
+  } else if (listen.vibe?.summary?.label === 'melancholic') {
+    vibeLabel = localize('com_spotify_vibe_melancholic');
+  }
+
+  const metrics = listen.vibe?.metrics;
+  const lastFm = listen.vibe?.lastFm;
+  const tags = listen.vibe?.tags ?? [];
+  const hasLastFm =
+    tags.length > 0 ||
+    lastFm?.listeners != null ||
+    lastFm?.playcount != null ||
+    Boolean(lastFm?.wikiSummary) ||
+    Boolean(lastFm?.url);
 
   return (
-    <li className="rounded-xl border border-border-light bg-surface-primary">
-      {listen.externalUrl ? (
-        <a
-          href={listen.externalUrl}
-          target="_blank"
-          rel="noreferrer"
-          className="flex items-center gap-4 p-3"
-        >
-          {content}
-        </a>
-      ) : (
-        <div className="flex items-center gap-4 p-3">{content}</div>
-      )}
+    <li className="rounded-xl border border-border-light bg-surface-primary p-4">
+      <div className="flex items-start gap-4">
+        {listen.album.imageUrl ? (
+          <img
+            src={listen.album.imageUrl}
+            alt=""
+            loading="lazy"
+            className="h-14 w-14 shrink-0 rounded-md object-cover"
+          />
+        ) : (
+          <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-md bg-surface-secondary">
+            <Music2 aria-hidden="true" className="h-5 w-5 text-text-secondary" />
+          </div>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-3">
+            <div className="min-w-0">
+              <p className="truncate font-medium text-text-primary">{listen.trackName}</p>
+              <p className="truncate text-sm text-text-secondary">
+                {listen.artists.map((artist) => artist.name).join(', ')}
+              </p>
+            </div>
+            {listen.externalUrl && (
+              <a
+                href={listen.externalUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="shrink-0 text-text-secondary hover:text-text-primary"
+                aria-label={localize('com_spotify_open_track')}
+              >
+                <ExternalLink aria-hidden="true" className="h-4 w-4" />
+              </a>
+            )}
+          </div>
+
+          <div className="mt-3 space-y-2 text-xs text-text-secondary">
+            <div>
+              <p className="font-medium text-text-primary">
+                {localize('com_spotify_section_spotify')}
+              </p>
+              <div className="mt-1 flex flex-wrap gap-1.5">
+                <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                  {listen.album.name}
+                </span>
+                <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                  {formatDuration(listen.durationMs)}
+                </span>
+                {listen.explicit && (
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {localize('com_spotify_explicit')}
+                  </span>
+                )}
+                {listen.context?.type && (
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {listen.context.type}
+                  </span>
+                )}
+                <span className="rounded-full bg-surface-secondary px-2 py-0.5">{playedAt}</span>
+              </div>
+            </div>
+
+            {hasLastFm && (
+              <div>
+                <p className="font-medium text-text-primary">
+                  {localize('com_spotify_section_lastfm')}
+                </p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {lastFm?.listeners != null && (
+                    <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-purple-700 dark:text-purple-300">
+                      {localize('com_spotify_lastfm_listeners', {
+                        count: formatCount(lastFm.listeners),
+                      })}
+                    </span>
+                  )}
+                  {lastFm?.playcount != null && (
+                    <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-purple-700 dark:text-purple-300">
+                      {localize('com_spotify_lastfm_plays', {
+                        count: formatCount(lastFm.playcount),
+                      })}
+                    </span>
+                  )}
+                  {lastFm?.albumTitle && (
+                    <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-purple-700 dark:text-purple-300">
+                      {lastFm.albumTitle}
+                    </span>
+                  )}
+                  {lastFm?.durationMs != null && lastFm.durationMs > 0 && (
+                    <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-purple-700 dark:text-purple-300">
+                      {formatDuration(lastFm.durationMs)}
+                    </span>
+                  )}
+                  {tags.map((tag) => (
+                    <span
+                      key={tag.name}
+                      className="rounded-full bg-purple-500/10 px-2 py-0.5 text-purple-700 dark:text-purple-300"
+                    >
+                      {tag.count > 0 ? `${tag.name} (${tag.count})` : tag.name}
+                    </span>
+                  ))}
+                </div>
+                {lastFm?.wikiSummary && (
+                  <p className="mt-1 line-clamp-2 text-text-secondary">{lastFm.wikiSummary}</p>
+                )}
+              </div>
+            )}
+
+            {metrics && (
+              <div>
+                <p className="font-medium text-text-primary">
+                  {localize('com_spotify_section_recco')}
+                </p>
+                <div className="mt-1 flex flex-wrap gap-1.5">
+                  {vibeLabel && (
+                    <span className="rounded-full bg-green-500/10 px-2 py-0.5 text-green-700 dark:text-green-400">
+                      {vibeLabel}
+                    </span>
+                  )}
+                  <span className="rounded-full bg-green-500/10 px-2 py-0.5 text-green-700 dark:text-green-400">
+                    {Math.round(metrics.tempo)} BPM
+                  </span>
+                  <span className="rounded-full bg-green-500/10 px-2 py-0.5 text-green-700 dark:text-green-400">
+                    {formatKey(metrics.key, metrics.mode)}
+                  </span>
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {localize('com_spotify_vibe_energy', {
+                      value: Math.round(metrics.energy * 100),
+                    })}
+                  </span>
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {localize('com_spotify_vibe_positivity', {
+                      value: Math.round(metrics.valence * 100),
+                    })}
+                  </span>
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {localize('com_spotify_vibe_danceability', {
+                      value: formatPercent(metrics.danceability),
+                    })}
+                  </span>
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {localize('com_spotify_vibe_acousticness', {
+                      value: formatPercent(metrics.acousticness),
+                    })}
+                  </span>
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {localize('com_spotify_vibe_instrumentalness', {
+                      value: formatPercent(metrics.instrumentalness),
+                    })}
+                  </span>
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {localize('com_spotify_vibe_speechiness', {
+                      value: formatPercent(metrics.speechiness),
+                    })}
+                  </span>
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {localize('com_spotify_vibe_liveness', {
+                      value: formatPercent(metrics.liveness),
+                    })}
+                  </span>
+                  <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                    {localize('com_spotify_vibe_loudness', {
+                      value: `${metrics.loudness.toFixed(1)} dB`,
+                    })}
+                  </span>
+                  {listen.vibe?.isrc && (
+                    <span className="rounded-full bg-surface-secondary px-2 py-0.5">
+                      ISRC {listen.vibe.isrc}
+                    </span>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
     </li>
   );
 }

@@ -3,6 +3,7 @@ import { MongoMemoryServer } from 'mongodb-memory-server';
 import { runAsSystem, tenantStorage } from '~/config/tenantContext';
 import { createSpotifyListenModel } from '~/models/spotify';
 import { createSpotifySyncModel } from '~/models/spotifySync';
+import { createSpotifyVibeModel } from '~/models/spotifyVibe';
 import { createTokenModel } from '~/models/token';
 import type { SpotifyListenInput } from '~/types';
 import { createSpotifyMethods } from './spotify';
@@ -36,6 +37,7 @@ beforeAll(async () => {
   await mongoose.connect(mongoServer.getUri());
   createSpotifyListenModel(mongoose);
   createSpotifySyncModel(mongoose);
+  createSpotifyVibeModel(mongoose);
   createTokenModel(mongoose);
   methods = createSpotifyMethods(mongoose);
 }, 120000);
@@ -115,6 +117,42 @@ describe('Spotify methods', () => {
       });
 
       expect(stored.map((listen) => listen.spotifyTrackId)).toEqual(['newer-track']);
+    });
+  });
+
+  test('attaches cached vibe data to listens', async () => {
+    await tenantStorage.run({ tenantId: 'tenant-a', userId: userId.toString() }, async () => {
+      await methods.upsertSpotifyListens({
+        userId,
+        listens: [createListen('vibe-track', firstPlayedAt)],
+      });
+      await methods.upsertSpotifyVibe({
+        userId,
+        spotifyTrackId: 'vibe-track',
+        metrics: {
+          acousticness: 0.1,
+          danceability: 0.8,
+          energy: 0.7,
+          instrumentalness: 0,
+          key: 2,
+          liveness: 0.1,
+          loudness: -6,
+          mode: 1,
+          speechiness: 0.05,
+          tempo: 120,
+          valence: 0.9,
+        },
+        summary: { label: 'happy', positivity: 0.9, intensity: 0.7 },
+        reccoEnrichedAt: new Date(),
+      });
+
+      const [listen] = await methods.getSpotifyListens({ userId });
+      expect(listen.vibe).toEqual(
+        expect.objectContaining({
+          spotifyTrackId: 'vibe-track',
+          summary: expect.objectContaining({ label: 'happy' }),
+        }),
+      );
     });
   });
 

@@ -18,6 +18,7 @@ import {
   SPOTIFY_RECENT_LIMIT,
   type SpotifyTokenDependencies,
 } from './service';
+import { enrichSpotifyVibes } from './vibe';
 import { setOAuthCsrfCookie, validateOAuthCsrf, validateOAuthSession } from '~/oauth/csrf';
 
 const DEFAULT_HOURS = 24;
@@ -42,7 +43,12 @@ export interface SpotifyHandlerDependencies
   extends Pick<TokenMethods, 'findToken' | 'createToken' | 'updateToken' | 'deleteTokens'>,
     Pick<
       SpotifyMethods,
-      'upsertSpotifyListens' | 'getSpotifyListens' | 'createSpotifySyncLog' | 'getSpotifySyncLogs'
+      | 'upsertSpotifyListens'
+      | 'getSpotifyListens'
+      | 'createSpotifySyncLog'
+      | 'getSpotifySyncLogs'
+      | 'getSpotifyVibes'
+      | 'upsertSpotifyVibe'
     > {}
 
 function getUserId(req: AuthenticatedRequest): string {
@@ -202,6 +208,7 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
       const since = new Date(Date.now() - hours * 60 * 60 * 1000);
       const { listens, available } = await fetchSpotifyRecentListens(tokenDeps, userId, since);
       const result = await deps.upsertSpotifyListens({ userId, listens });
+      const vibeResult = await enrichSpotifyVibes(deps, userId, listens);
       await deps.createSpotifySyncLog({
         userId,
         source: 'manual',
@@ -209,6 +216,7 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
         imported: result.imported,
         existing: result.existing,
         fetched: listens.length,
+        ...vibeResult,
       });
 
       res.status(200).json({

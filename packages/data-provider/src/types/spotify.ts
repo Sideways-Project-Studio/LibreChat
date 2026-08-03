@@ -23,6 +23,43 @@ export interface SpotifyListen {
     type: string;
     uri: string;
   };
+  vibe?: SpotifyVibe;
+}
+
+export interface SpotifyVibeMetrics {
+  acousticness: number;
+  danceability: number;
+  energy: number;
+  instrumentalness: number;
+  key: number;
+  liveness: number;
+  loudness: number;
+  mode: number;
+  speechiness: number;
+  tempo: number;
+  valence: number;
+}
+
+export interface SpotifyLastFmInfo {
+  listeners?: number;
+  playcount?: number;
+  durationMs?: number;
+  url?: string;
+  mbid?: string;
+  albumTitle?: string;
+  wikiSummary?: string;
+}
+
+export interface SpotifyVibe {
+  isrc?: string;
+  metrics?: SpotifyVibeMetrics;
+  tags?: Array<{ name: string; count: number }>;
+  lastFm?: SpotifyLastFmInfo;
+  summary?: {
+    label: 'happy' | 'calm' | 'intense' | 'melancholic';
+    positivity: number;
+    intensity: number;
+  };
 }
 
 export interface SpotifyStatusResponse {
@@ -58,8 +95,18 @@ export interface SpotifySyncLog {
   imported: number;
   existing: number;
   fetched: number;
+  reccoStats?: SpotifyProviderStats;
+  lastFmStats?: SpotifyProviderStats;
+  bothMatched?: number;
   error?: string;
   syncedAt: string;
+}
+
+export interface SpotifyProviderStats {
+  matched: number;
+  missing: number;
+  failed: number;
+  skipped: number;
 }
 
 export interface SpotifySyncLogsResponse {

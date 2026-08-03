@@ -11,7 +11,9 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
   upsertSpotifyListens: (
     params: t.UpsertSpotifyListensParams,
   ) => Promise<t.SpotifyListenWriteResult>;
-  getSpotifyListens: (params: t.GetSpotifyListensParams) => Promise<t.SpotifyListenLean[]>;
+  getSpotifyListens: (params: t.GetSpotifyListensParams) => Promise<t.SpotifyListenWithVibe[]>;
+  getSpotifyVibes: (params: t.GetSpotifyVibesParams) => Promise<t.SpotifyVibeLean[]>;
+  upsertSpotifyVibe: (params: t.UpsertSpotifyVibeParams) => Promise<t.SpotifyVibeLean>;
   listSpotifySyncUsers: () => Promise<t.SpotifySyncUser[]>;
   createSpotifySyncLog: (params: t.CreateSpotifySyncLogParams) => Promise<t.SpotifySyncLogLean>;
   getSpotifySyncLogs: (params: t.GetSpotifySyncLogsParams) => Promise<t.SpotifySyncLogLean[]>;
@@ -63,15 +65,66 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
     userId,
     since,
     limit = DEFAULT_LISTEN_LIMIT,
-  }: t.GetSpotifyListensParams): Promise<t.SpotifyListenLean[]> {
+  }: t.GetSpotifyListensParams): Promise<t.SpotifyListenWithVibe[]> {
     const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), MAX_LISTEN_LIMIT);
     const playedAt = since ? { $gte: since } : undefined;
     const filter = playedAt ? { userId, playedAt } : { userId };
 
-    return (await mongoose.models.SpotifyListen.find(filter)
+    const listens = (await mongoose.models.SpotifyListen.find(filter)
       .sort({ playedAt: -1 })
       .limit(safeLimit)
       .lean()) as t.SpotifyListenLean[];
+    const spotifyTrackIds = Array.from(new Set(listens.map((listen) => listen.spotifyTrackId)));
+    const vibes = await getSpotifyVibes({ userId, spotifyTrackIds });
+    const vibeByTrackId = new Map(vibes.map((vibe) => [vibe.spotifyTrackId, vibe]));
+
+    return listens.map((listen) => ({
+      ...listen,
+      vibe: vibeByTrackId.get(listen.spotifyTrackId),
+    }));
+  }
+
+  async function getSpotifyVibes({
+    userId,
+    spotifyTrackIds,
+  }: t.GetSpotifyVibesParams): Promise<t.SpotifyVibeLean[]> {
+    if (spotifyTrackIds.length === 0) {
+      return [];
+    }
+    return (await mongoose.models.SpotifyVibe.find({
+      userId,
+      spotifyTrackId: { $in: spotifyTrackIds },
+    }).lean()) as t.SpotifyVibeLean[];
+  }
+
+  async function upsertSpotifyVibe({
+    userId,
+    spotifyTrackId,
+    isrc,
+    metrics,
+    tags,
+    lastFm,
+    summary,
+    reccoEnrichedAt,
+    lastFmEnrichedAt,
+  }: t.UpsertSpotifyVibeParams): Promise<t.SpotifyVibeLean> {
+    const SpotifyVibe = mongoose.models.SpotifyVibe as Model<t.ISpotifyVibe>;
+    return (await SpotifyVibe.findOneAndUpdate(
+      { userId, spotifyTrackId },
+      {
+        $set: {
+          ...(isrc ? { isrc } : {}),
+          ...(metrics ? { metrics } : {}),
+          ...(tags ? { tags } : {}),
+          ...(lastFm ? { lastFm } : {}),
+          ...(summary ? { summary } : {}),
+          ...(reccoEnrichedAt ? { reccoEnrichedAt } : {}),
+          ...(lastFmEnrichedAt ? { lastFmEnrichedAt } : {}),
+        },
+        $setOnInsert: { userId, spotifyTrackId },
+      },
+      { upsert: true, new: true, lean: true },
+    )) as t.SpotifyVibeLean;
   }
 
   async function listSpotifySyncUsers(): Promise<t.SpotifySyncUser[]> {
@@ -102,6 +155,9 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
     imported = 0,
     existing = 0,
     fetched = 0,
+    reccoStats,
+    lastFmStats,
+    bothMatched,
     error,
   }: t.CreateSpotifySyncLogParams): Promise<t.SpotifySyncLogLean> {
     const SpotifySyncLog = mongoose.models.SpotifySyncLog as Model<t.ISpotifySyncLog>;
@@ -112,6 +168,9 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
       imported,
       existing,
       fetched,
+      reccoStats,
+      lastFmStats,
+      bothMatched,
       error: error?.slice(0, 500),
       syncedAt: new Date(),
     });
@@ -132,6 +191,8 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
   return {
     upsertSpotifyListens,
     getSpotifyListens,
+    getSpotifyVibes,
+    upsertSpotifyVibe,
     listSpotifySyncUsers,
     createSpotifySyncLog,
     getSpotifySyncLogs,

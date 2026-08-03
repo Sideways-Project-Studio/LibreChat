@@ -27,6 +27,8 @@ function createDependencies(): SpotifyHandlerDependencies {
     getSpotifyListens: jest.fn(),
     createSpotifySyncLog: jest.fn(),
     getSpotifySyncLogs: jest.fn(),
+    getSpotifyVibes: jest.fn().mockResolvedValue([]),
+    upsertSpotifyVibe: jest.fn(),
   };
 }
 

@@ -29,6 +29,7 @@ export { default as userSchema } from './user';
 export { default as memorySchema } from './memory';
 export { default as spotifyListenSchema } from './spotify';
 export { default as spotifySyncSchema } from './spotifySync';
+export { default as spotifyVibeSchema } from './spotifyVibe';
 export { default as groupSchema } from './group';
 export { default as systemGrantSchema } from './systemGrant';
 export { default as auditLogSchema } from './auditLog';

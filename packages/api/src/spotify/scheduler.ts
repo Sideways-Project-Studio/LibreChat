@@ -6,6 +6,7 @@ import {
   type TokenMethods,
 } from '@librechat/data-schemas';
 import { fetchSpotifyRecentListens, isSpotifyConfigured } from './service';
+import { enrichSpotifyVibes } from './vibe';
 import { registerShutdownTask } from '~/app/shutdown';
 
 const DEFAULT_INTERVAL_MINUTES = 15;
@@ -17,7 +18,11 @@ export interface SpotifySyncDependencies
   extends Pick<TokenMethods, 'findToken' | 'createToken' | 'updateToken' | 'deleteTokens'>,
     Pick<
       SpotifyMethods,
-      'listSpotifySyncUsers' | 'upsertSpotifyListens' | 'createSpotifySyncLog'
+      | 'listSpotifySyncUsers'
+      | 'upsertSpotifyListens'
+      | 'createSpotifySyncLog'
+      | 'getSpotifyVibes'
+      | 'upsertSpotifyVibe'
     > {}
 
 export interface SpotifySyncScheduler {
@@ -60,6 +65,7 @@ export function startSpotifySyncScheduler(deps: SpotifySyncDependencies): Spotif
           const result = await tenantStorage.run({ tenantId: user.tenantId, userId }, async () => {
             const { listens } = await fetchSpotifyRecentListens(deps, userId, new Date(0));
             const writeResult = await deps.upsertSpotifyListens({ userId, listens });
+            const vibeResult = await enrichSpotifyVibes(deps, userId, listens);
             await deps.createSpotifySyncLog({
               userId,
               source: 'scheduled',
@@ -67,6 +73,7 @@ export function startSpotifySyncScheduler(deps: SpotifySyncDependencies): Spotif
               imported: writeResult.imported,
               existing: writeResult.existing,
               fetched: listens.length,
+              ...vibeResult,
             });
             return writeResult;
           });

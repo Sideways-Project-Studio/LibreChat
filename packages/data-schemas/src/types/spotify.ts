@@ -45,6 +45,75 @@ export interface SpotifyListenWriteResult {
   existing: number;
 }
 
+export interface SpotifyVibeMetrics {
+  acousticness: number;
+  danceability: number;
+  energy: number;
+  instrumentalness: number;
+  key: number;
+  liveness: number;
+  loudness: number;
+  mode: number;
+  speechiness: number;
+  tempo: number;
+  valence: number;
+}
+
+export interface SpotifyVibeTag {
+  name: string;
+  count: number;
+}
+
+export type SpotifyVibeLabel = 'happy' | 'calm' | 'intense' | 'melancholic';
+
+export interface SpotifyVibeSummary {
+  label: SpotifyVibeLabel;
+  positivity: number;
+  intensity: number;
+}
+
+export interface SpotifyLastFmInfo {
+  listeners?: number;
+  playcount?: number;
+  durationMs?: number;
+  url?: string;
+  mbid?: string;
+  albumTitle?: string;
+  wikiSummary?: string;
+}
+
+export interface ISpotifyVibe extends Document {
+  userId: Types.ObjectId;
+  spotifyTrackId: string;
+  isrc?: string;
+  metrics?: SpotifyVibeMetrics;
+  tags?: SpotifyVibeTag[];
+  lastFm?: SpotifyLastFmInfo;
+  summary?: SpotifyVibeSummary;
+  reccoEnrichedAt?: Date;
+  lastFmEnrichedAt?: Date;
+  tenantId?: string;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface UpsertSpotifyVibeParams {
+  userId: string | Types.ObjectId;
+  spotifyTrackId: string;
+  isrc?: string;
+  metrics?: SpotifyVibeMetrics;
+  tags?: SpotifyVibeTag[];
+  lastFm?: SpotifyLastFmInfo;
+  summary?: SpotifyVibeSummary;
+  reccoEnrichedAt?: Date;
+  lastFmEnrichedAt?: Date;
+}
+
+export interface GetSpotifyVibesParams {
+  userId: string | Types.ObjectId;
+  spotifyTrackIds: string[];
+}
+
 export interface SpotifySyncUser {
   userId: Types.ObjectId;
   tenantId?: string;
@@ -53,6 +122,13 @@ export interface SpotifySyncUser {
 export type SpotifySyncSource = 'manual' | 'scheduled';
 export type SpotifySyncStatus = 'success' | 'error';
 
+export interface SpotifyProviderStats {
+  matched: number;
+  missing: number;
+  failed: number;
+  skipped: number;
+}
+
 export interface ISpotifySyncLog extends Document {
   userId: Types.ObjectId;
   source: SpotifySyncSource;
@@ -60,6 +136,9 @@ export interface ISpotifySyncLog extends Document {
   imported: number;
   existing: number;
   fetched: number;
+  reccoStats?: SpotifyProviderStats;
+  lastFmStats?: SpotifyProviderStats;
+  bothMatched?: number;
   error?: string;
   syncedAt: Date;
   tenantId?: string;
@@ -72,6 +151,9 @@ export interface CreateSpotifySyncLogParams {
   imported?: number;
   existing?: number;
   fetched?: number;
+  reccoStats?: SpotifyProviderStats;
+  lastFmStats?: SpotifyProviderStats;
+  bothMatched?: number;
   error?: string;
 }
 
@@ -88,3 +170,7 @@ export interface GetSpotifyListensParams {
 
 export type SpotifyListenLean = Omit<ISpotifyListen, keyof Document>;
 export type SpotifySyncLogLean = Omit<ISpotifySyncLog, keyof Document>;
+export type SpotifyVibeLean = Omit<ISpotifyVibe, keyof Document>;
+export type SpotifyListenWithVibe = SpotifyListenLean & {
+  vibe?: SpotifyVibeLean;
+};
