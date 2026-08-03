@@ -25,6 +25,8 @@ function createDependencies(): SpotifyHandlerDependencies {
     deleteTokens: jest.fn(),
     upsertSpotifyListens: jest.fn(),
     getSpotifyListens: jest.fn(),
+    createSpotifySyncLog: jest.fn(),
+    getSpotifySyncLogs: jest.fn(),
   };
 }
 

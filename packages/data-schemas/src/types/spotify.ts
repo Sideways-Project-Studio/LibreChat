@@ -45,6 +45,41 @@ export interface SpotifyListenWriteResult {
   existing: number;
 }
 
+export interface SpotifySyncUser {
+  userId: Types.ObjectId;
+  tenantId?: string;
+}
+
+export type SpotifySyncSource = 'manual' | 'scheduled';
+export type SpotifySyncStatus = 'success' | 'error';
+
+export interface ISpotifySyncLog extends Document {
+  userId: Types.ObjectId;
+  source: SpotifySyncSource;
+  status: SpotifySyncStatus;
+  imported: number;
+  existing: number;
+  fetched: number;
+  error?: string;
+  syncedAt: Date;
+  tenantId?: string;
+}
+
+export interface CreateSpotifySyncLogParams {
+  userId: string | Types.ObjectId;
+  source: SpotifySyncSource;
+  status: SpotifySyncStatus;
+  imported?: number;
+  existing?: number;
+  fetched?: number;
+  error?: string;
+}
+
+export interface GetSpotifySyncLogsParams {
+  userId: string | Types.ObjectId;
+  limit?: number;
+}
+
 export interface GetSpotifyListensParams {
   userId: string | Types.ObjectId;
   since?: Date;
@@ -52,3 +87,4 @@ export interface GetSpotifyListensParams {
 }
 
 export type SpotifyListenLean = Omit<ISpotifyListen, keyof Document>;
+export type SpotifySyncLogLean = Omit<ISpotifySyncLog, keyof Document>;

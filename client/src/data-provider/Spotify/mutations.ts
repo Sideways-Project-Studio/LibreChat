@@ -35,6 +35,7 @@ export const useSpotifyImportMutation = () => {
     {
       onSuccess: () => {
         queryClient.invalidateQueries([QueryKeys.spotifyListens]);
+        queryClient.invalidateQueries([QueryKeys.spotifySyncLogs]);
       },
     },
   );

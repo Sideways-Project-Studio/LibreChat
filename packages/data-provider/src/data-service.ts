@@ -57,6 +57,10 @@ export function getSpotifyListens(hours: number): Promise<t.SpotifyListensRespon
   return request.get(endpoints.spotifyListens(hours));
 }
 
+export function getSpotifySyncLogs(): Promise<t.SpotifySyncLogsResponse> {
+  return request.get(endpoints.spotifySyncLogs());
+}
+
 /**
  * Skill favorites (star-a-skill). The backend route is phase 2 — see the
  * original UI PR for the client surface. Until then, these resolve with

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Music2, ExternalLink, RefreshCw, Unplug } from 'lucide-react';
+import { Music2, History, ExternalLink, RefreshCw, Unplug } from 'lucide-react';
 import { useMediaQuery, useToastContext } from '@librechat/client';
-import type { SpotifyListen } from 'librechat-data-provider';
+import type { SpotifyListen, SpotifySyncLog } from 'librechat-data-provider';
 import {
   useSpotifyStatusQuery,
   useSpotifyListensQuery,
+  useSpotifySyncLogsQuery,
   useSpotifyImportMutation,
   useSpotifyConnectMutation,
   useSpotifyDisconnectMutation,
@@ -24,6 +25,7 @@ export default function SpotifyView() {
   const popupTimerRef = useRef<number | null>(null);
   const statusQuery = useSpotifyStatusQuery();
   const listensQuery = useSpotifyListensQuery(hours, statusQuery.data?.connected === true);
+  const syncLogsQuery = useSpotifySyncLogsQuery(statusQuery.data?.connected === true);
   const connectMutation = useSpotifyConnectMutation();
   const disconnectMutation = useSpotifyDisconnectMutation();
   const importMutation = useSpotifyImportMutation();
@@ -197,6 +199,41 @@ export default function SpotifyView() {
               </div>
             </section>
 
+            <section
+              aria-labelledby="spotify-sync-history-heading"
+              className="rounded-2xl border border-border-light bg-surface-primary p-5"
+            >
+              <div className="mb-3 flex items-center gap-2">
+                <History aria-hidden="true" className="h-4 w-4 text-text-secondary" />
+                <h2
+                  id="spotify-sync-history-heading"
+                  className="text-base font-medium text-text-primary"
+                >
+                  {localize('com_spotify_sync_history')}
+                </h2>
+              </div>
+              {syncLogsQuery.isLoading && (
+                <p className="text-sm text-text-secondary">{localize('com_ui_loading')}</p>
+              )}
+              {syncLogsQuery.isError && (
+                <p className="text-sm text-red-600 dark:text-red-400">
+                  {localize('com_spotify_sync_history_error')}
+                </p>
+              )}
+              {syncLogsQuery.data?.logs.length === 0 && (
+                <p className="text-sm text-text-secondary">
+                  {localize('com_spotify_sync_history_empty')}
+                </p>
+              )}
+              {syncLogsQuery.data && syncLogsQuery.data.logs.length > 0 && (
+                <ol className="divide-y divide-border-light">
+                  {syncLogsQuery.data.logs.map((log) => (
+                    <SyncLogRow key={log._id} log={log} />
+                  ))}
+                </ol>
+              )}
+            </section>
+
             <section aria-labelledby="spotify-recent-heading">
               <h2
                 id="spotify-recent-heading"
@@ -223,6 +260,37 @@ export default function SpotifyView() {
         )}
       </div>
     </main>
+  );
+}
+
+function SyncLogRow({ log }: { log: SpotifySyncLog }) {
+  const localize = useLocalize();
+  const syncedAt = new Intl.DateTimeFormat(undefined, {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+  }).format(new Date(log.syncedAt));
+  const source =
+    log.source === 'scheduled'
+      ? localize('com_spotify_sync_automatic')
+      : localize('com_spotify_sync_manual');
+
+  return (
+    <li className="flex items-start justify-between gap-4 py-3 first:pt-0 last:pb-0">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-text-primary">
+          {log.status === 'success'
+            ? localize('com_spotify_sync_added', { count: log.imported })
+            : localize('com_spotify_sync_failed')}
+        </p>
+        {log.error && (
+          <p className="truncate text-xs text-red-600 dark:text-red-400">{log.error}</p>
+        )}
+        <p className="text-xs text-text-secondary">{source}</p>
+      </div>
+      <time dateTime={log.syncedAt} className="shrink-0 text-right text-xs text-text-secondary">
+        {syncedAt}
+      </time>
+    </li>
   );
 }
 

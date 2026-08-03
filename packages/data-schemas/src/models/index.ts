@@ -24,6 +24,7 @@ import { createActionModel } from './action';
 import { createBannerModel } from './banner';
 import { createPresetModel } from './preset';
 import { createPromptModel } from './prompt';
+import { createSpotifySyncModel } from './spotifySync';
 import { createSpotifyListenModel } from './spotify';
 import { createMemoryModel } from './memory';
 import { createConfigModel } from './config';
@@ -71,6 +72,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
   ToolCall: ReturnType<typeof createToolCallModel>;
   MemoryEntry: ReturnType<typeof createMemoryModel>;
   SpotifyListen: ReturnType<typeof createSpotifyListenModel>;
+  SpotifySyncLog: ReturnType<typeof createSpotifySyncModel>;
   AccessRole: ReturnType<typeof createAccessRoleModel>;
   AclEntry: ReturnType<typeof createAclEntryModel>;
   SystemGrant: ReturnType<typeof createSystemGrantModel>;
@@ -110,6 +112,7 @@ export function createModels(mongoose: typeof import('mongoose')): {
     ToolCall: createToolCallModel(mongoose),
     MemoryEntry: createMemoryModel(mongoose),
     SpotifyListen: createSpotifyListenModel(mongoose),
+    SpotifySyncLog: createSpotifySyncModel(mongoose),
     AccessRole: createAccessRoleModel(mongoose),
     AclEntry: createAclEntryModel(mongoose),
     SystemGrant: createSystemGrantModel(mongoose),

@@ -50,3 +50,18 @@ export interface SpotifyListensResponse {
   listens: SpotifyListen[];
   hours: number;
 }
+
+export interface SpotifySyncLog {
+  _id: string;
+  source: 'manual' | 'scheduled';
+  status: 'success' | 'error';
+  imported: number;
+  existing: number;
+  fetched: number;
+  error?: string;
+  syncedAt: string;
+}
+
+export interface SpotifySyncLogsResponse {
+  logs: SpotifySyncLog[];
+}

@@ -154,6 +154,7 @@ export const spotifyConnection = () => `${spotifyRoot}/connection`;
 export const spotifyImport = () => `${spotifyRoot}/import`;
 export const spotifyListens = (hours: number) =>
   `${spotifyRoot}/listens?hours=${encodeURIComponent(hours)}`;
+export const spotifySyncLogs = () => `${spotifyRoot}/sync-logs`;
 
 export const search = (q: string, cursor?: string | null) =>
   `${BASE_URL}/api/search?q=${q}${cursor ? `&cursor=${cursor}` : ''}`;

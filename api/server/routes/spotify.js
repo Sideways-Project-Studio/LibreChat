@@ -7,6 +7,8 @@ const {
   deleteTokens,
   upsertSpotifyListens,
   getSpotifyListens,
+  createSpotifySyncLog,
+  getSpotifySyncLogs,
 } = require('~/models');
 const { requireJwtAuth } = require('~/server/middleware');
 
@@ -18,6 +20,8 @@ const handlers = createSpotifyHandlers({
   deleteTokens,
   upsertSpotifyListens,
   getSpotifyListens,
+  createSpotifySyncLog,
+  getSpotifySyncLogs,
 });
 
 router.get('/status', requireJwtAuth, handlers.status);
@@ -26,5 +30,6 @@ router.get('/oauth/callback', handlers.callback);
 router.delete('/connection', requireJwtAuth, handlers.disconnect);
 router.post('/import', requireJwtAuth, handlers.importListens);
 router.get('/listens', requireJwtAuth, handlers.listListens);
+router.get('/sync-logs', requireJwtAuth, handlers.listSyncLogs);
 
 module.exports = router;

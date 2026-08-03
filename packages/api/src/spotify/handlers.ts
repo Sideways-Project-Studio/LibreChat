@@ -40,7 +40,10 @@ interface SpotifyState {
 
 export interface SpotifyHandlerDependencies
   extends Pick<TokenMethods, 'findToken' | 'createToken' | 'updateToken' | 'deleteTokens'>,
-    Pick<SpotifyMethods, 'upsertSpotifyListens' | 'getSpotifyListens'> {}
+    Pick<
+      SpotifyMethods,
+      'upsertSpotifyListens' | 'getSpotifyListens' | 'createSpotifySyncLog' | 'getSpotifySyncLogs'
+    > {}
 
 function getUserId(req: AuthenticatedRequest): string {
   if (!req.user?.id) {
@@ -114,6 +117,7 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
   disconnect: (req: AuthenticatedRequest, res: Response) => Promise<void>;
   importListens: (req: AuthenticatedRequest, res: Response) => Promise<Response | undefined>;
   listListens: (req: AuthenticatedRequest, res: Response) => Promise<Response | undefined>;
+  listSyncLogs: (req: AuthenticatedRequest, res: Response) => Promise<void>;
 } {
   const tokenDeps: SpotifyTokenDependencies = deps;
 
@@ -193,11 +197,19 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
       });
     }
 
+    const userId = getUserId(req);
     try {
-      const userId = getUserId(req);
       const since = new Date(Date.now() - hours * 60 * 60 * 1000);
       const { listens, available } = await fetchSpotifyRecentListens(tokenDeps, userId, since);
       const result = await deps.upsertSpotifyListens({ userId, listens });
+      await deps.createSpotifySyncLog({
+        userId,
+        source: 'manual',
+        status: 'success',
+        imported: result.imported,
+        existing: result.existing,
+        fetched: listens.length,
+      });
 
       res.status(200).json({
         ...result,
@@ -207,8 +219,17 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
       });
     } catch (error) {
       logger.error('[Spotify] Import failed', error);
+      const message = error instanceof Error ? error.message : 'Spotify import failed';
+      await deps
+        .createSpotifySyncLog({
+          userId,
+          source: 'manual',
+          status: 'error',
+          error: message,
+        })
+        .catch((logError) => logger.error('[Spotify] Failed to record import log', logError));
       res.status(502).json({
-        error: error instanceof Error ? error.message : 'Spotify import failed',
+        error: message,
       });
     }
   }
@@ -238,6 +259,19 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
     }
   }
 
+  async function listSyncLogs(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const logs = await deps.getSpotifySyncLogs({
+        userId: getUserId(req),
+        limit: 20,
+      });
+      res.status(200).json({ logs });
+    } catch (error) {
+      logger.error('[Spotify] Failed to list sync logs', error);
+      res.status(500).json({ error: 'Failed to load Spotify sync history' });
+    }
+  }
+
   return {
     status,
     connect,
@@ -245,5 +279,6 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
     disconnect,
     importListens,
     listListens,
+    listSyncLogs,
   };
 }

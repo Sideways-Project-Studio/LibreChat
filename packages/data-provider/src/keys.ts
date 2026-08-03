@@ -61,6 +61,7 @@ export enum QueryKeys {
   memories = 'memories',
   spotifyStatus = 'spotifyStatus',
   spotifyListens = 'spotifyListens',
+  spotifySyncLogs = 'spotifySyncLogs',
   principalSearch = 'principalSearch',
   accessRoles = 'accessRoles',
   resourcePermissions = 'resourcePermissions',

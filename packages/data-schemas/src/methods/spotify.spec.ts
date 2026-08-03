@@ -1,7 +1,9 @@
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
-import { tenantStorage } from '~/config/tenantContext';
+import { runAsSystem, tenantStorage } from '~/config/tenantContext';
 import { createSpotifyListenModel } from '~/models/spotify';
+import { createSpotifySyncModel } from '~/models/spotifySync';
+import { createTokenModel } from '~/models/token';
 import type { SpotifyListenInput } from '~/types';
 import { createSpotifyMethods } from './spotify';
 
@@ -33,6 +35,8 @@ beforeAll(async () => {
   mongoServer = await MongoMemoryServer.create();
   await mongoose.connect(mongoServer.getUri());
   createSpotifyListenModel(mongoose);
+  createSpotifySyncModel(mongoose);
+  createTokenModel(mongoose);
   methods = createSpotifyMethods(mongoose);
 }, 120000);
 
@@ -111,6 +115,85 @@ describe('Spotify methods', () => {
       });
 
       expect(stored.map((listen) => listen.spotifyTrackId)).toEqual(['newer-track']);
+    });
+  });
+
+  test('lists connected users across tenants for background sync', async () => {
+    const secondUserId = new mongoose.Types.ObjectId();
+    const expiresAt = new Date(Date.now() + 60_000);
+
+    await tenantStorage.run({ tenantId: 'tenant-a', userId: userId.toString() }, async () => {
+      await mongoose.models.Token.create({
+        userId,
+        identifier: 'spotify:refresh',
+        token: 'encrypted-a',
+        expiresAt,
+      });
+    });
+    await tenantStorage.run({ tenantId: 'tenant-b', userId: secondUserId.toString() }, async () => {
+      await mongoose.models.Token.create({
+        userId: secondUserId,
+        identifier: 'spotify:refresh',
+        token: 'encrypted-b',
+        expiresAt,
+      });
+    });
+    await tenantStorage.run({ tenantId: 'tenant-a', userId: userId.toString() }, async () => {
+      await mongoose.models.Token.create({
+        userId,
+        identifier: 'spotify',
+        token: 'access-token',
+        expiresAt,
+      });
+    });
+
+    const users = await runAsSystem(() => methods.listSpotifySyncUsers());
+
+    expect(users).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ userId, tenantId: 'tenant-a' }),
+        expect.objectContaining({ userId: secondUserId, tenantId: 'tenant-b' }),
+      ]),
+    );
+    expect(users).toHaveLength(2);
+  });
+
+  test('stores newest sync runs first for the current user', async () => {
+    await tenantStorage.run({ tenantId: 'tenant-a', userId: userId.toString() }, async () => {
+      await methods.createSpotifySyncLog({
+        userId,
+        source: 'scheduled',
+        status: 'success',
+        imported: 2,
+        existing: 48,
+        fetched: 50,
+      });
+      await new Promise((resolve) => setTimeout(resolve, 2));
+      await methods.createSpotifySyncLog({
+        userId,
+        source: 'manual',
+        status: 'success',
+        imported: 0,
+        existing: 50,
+        fetched: 50,
+      });
+
+      const logs = await methods.getSpotifySyncLogs({ userId });
+      expect(logs).toHaveLength(2);
+      expect(logs[0]).toEqual(
+        expect.objectContaining({
+          source: 'manual',
+          imported: 0,
+          existing: 50,
+        }),
+      );
+      expect(logs[1]).toEqual(
+        expect.objectContaining({
+          source: 'scheduled',
+          imported: 2,
+          existing: 48,
+        }),
+      );
     });
   });
 });

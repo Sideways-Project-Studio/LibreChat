@@ -4,6 +4,7 @@ import SpotifyView from '../SpotifyView';
 
 const mockStatusQuery = jest.fn();
 const mockListensQuery = jest.fn();
+const mockSyncLogsQuery = jest.fn();
 const mockMutation = {
   isLoading: false,
   mutateAsync: jest.fn(),
@@ -26,6 +27,7 @@ jest.mock('~/hooks', () => ({
 jest.mock('~/data-provider', () => ({
   useSpotifyStatusQuery: () => mockStatusQuery(),
   useSpotifyListensQuery: () => mockListensQuery(),
+  useSpotifySyncLogsQuery: () => mockSyncLogsQuery(),
   useSpotifyConnectMutation: () => mockMutation,
   useSpotifyDisconnectMutation: () => mockMutation,
   useSpotifyImportMutation: () => mockMutation,
@@ -38,6 +40,11 @@ describe('SpotifyView', () => {
       isLoading: false,
       isError: false,
       data: { listens: [], hours: 24 },
+    });
+    mockSyncLogsQuery.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { logs: [] },
     });
   });
 
@@ -81,5 +88,36 @@ describe('SpotifyView', () => {
     expect(screen.getByLabelText('com_spotify_hours_label')).toHaveValue(24);
     expect(screen.getByRole('button', { name: 'com_spotify_import' })).toBeInTheDocument();
     expect(screen.getByText('com_spotify_empty')).toBeInTheDocument();
+  });
+
+  test('shows when a sync ran and how many songs were added', () => {
+    mockStatusQuery.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: { configured: true, connected: true },
+      refetch: jest.fn(),
+    });
+    mockSyncLogsQuery.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        logs: [
+          {
+            _id: 'sync-1',
+            source: 'scheduled',
+            status: 'success',
+            imported: 3,
+            existing: 47,
+            fetched: 50,
+            syncedAt: '2026-08-03T12:15:00.000Z',
+          },
+        ],
+      },
+    });
+
+    render(<SpotifyView />);
+
+    expect(screen.getByText('com_spotify_sync_added')).toBeInTheDocument();
+    expect(screen.getByText('com_spotify_sync_automatic')).toBeInTheDocument();
   });
 });
