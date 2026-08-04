@@ -52,6 +52,18 @@ const lastFmSchema = new Schema(
   { _id: false },
 );
 
+const spotifyMetaSchema = new Schema(
+  {
+    popularity: Number,
+    isrc: String,
+    discNumber: Number,
+    trackNumber: Number,
+    albumReleaseDate: String,
+    availableMarkets: Number,
+  },
+  { _id: false },
+);
+
 const spotifyVibeSchema: Schema<ISpotifyVibe> = new Schema<ISpotifyVibe>(
   {
     userId: {
@@ -63,11 +75,14 @@ const spotifyVibeSchema: Schema<ISpotifyVibe> = new Schema<ISpotifyVibe>(
     spotifyTrackId: { type: String, required: true },
     isrc: String,
     metrics: metricsSchema,
+    spotifyMetrics: metricsSchema,
+    spotifyMeta: spotifyMetaSchema,
     tags: [tagSchema],
     lastFm: lastFmSchema,
     summary: summarySchema,
     reccoEnrichedAt: Date,
     lastFmEnrichedAt: Date,
+    spotifyEnrichedAt: Date,
     tenantId: { type: String, index: true },
   },
   { timestamps: true },

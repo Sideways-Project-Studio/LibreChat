@@ -82,16 +82,28 @@ export interface SpotifyLastFmInfo {
   wikiSummary?: string;
 }
 
+export interface SpotifyTrackMeta {
+  popularity?: number;
+  isrc?: string;
+  discNumber?: number;
+  trackNumber?: number;
+  albumReleaseDate?: string;
+  availableMarkets?: number;
+}
+
 export interface ISpotifyVibe extends Document {
   userId: Types.ObjectId;
   spotifyTrackId: string;
   isrc?: string;
   metrics?: SpotifyVibeMetrics;
+  spotifyMetrics?: SpotifyVibeMetrics;
+  spotifyMeta?: SpotifyTrackMeta;
   tags?: SpotifyVibeTag[];
   lastFm?: SpotifyLastFmInfo;
   summary?: SpotifyVibeSummary;
   reccoEnrichedAt?: Date;
   lastFmEnrichedAt?: Date;
+  spotifyEnrichedAt?: Date;
   tenantId?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -102,11 +114,14 @@ export interface UpsertSpotifyVibeParams {
   spotifyTrackId: string;
   isrc?: string;
   metrics?: SpotifyVibeMetrics;
+  spotifyMetrics?: SpotifyVibeMetrics;
+  spotifyMeta?: SpotifyTrackMeta;
   tags?: SpotifyVibeTag[];
   lastFm?: SpotifyLastFmInfo;
   summary?: SpotifyVibeSummary;
   reccoEnrichedAt?: Date;
   lastFmEnrichedAt?: Date;
+  spotifyEnrichedAt?: Date;
 }
 
 export interface GetSpotifyVibesParams {
@@ -138,6 +153,8 @@ export interface ISpotifySyncLog extends Document {
   fetched: number;
   reccoStats?: SpotifyProviderStats;
   lastFmStats?: SpotifyProviderStats;
+  spotifyStats?: SpotifyProviderStats;
+  spotifyNote?: string;
   bothMatched?: number;
   error?: string;
   syncedAt: Date;
@@ -153,6 +170,8 @@ export interface CreateSpotifySyncLogParams {
   fetched?: number;
   reccoStats?: SpotifyProviderStats;
   lastFmStats?: SpotifyProviderStats;
+  spotifyStats?: SpotifyProviderStats;
+  spotifyNote?: string;
   bothMatched?: number;
   error?: string;
 }
@@ -165,7 +184,9 @@ export interface GetSpotifySyncLogsParams {
 export interface GetSpotifyListensParams {
   userId: string | Types.ObjectId;
   since?: Date;
+  before?: Date;
   limit?: number;
+  sort?: 'asc' | 'desc';
 }
 
 export type SpotifyListenLean = Omit<ISpotifyListen, keyof Document>;

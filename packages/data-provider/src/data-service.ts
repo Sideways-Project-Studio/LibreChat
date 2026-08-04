@@ -57,6 +57,12 @@ export function getSpotifyListens(hours: number): Promise<t.SpotifyListensRespon
   return request.get(endpoints.spotifyListens(hours));
 }
 
+export function getSpotifyAnalysis(
+  params: t.SpotifyAnalysisRequest,
+): Promise<t.SpotifyAnalysisResponse> {
+  return request.get(endpoints.spotifyAnalysis(params.start, params.end));
+}
+
 export function getSpotifySyncLogs(): Promise<t.SpotifySyncLogsResponse> {
   return request.get(endpoints.spotifySyncLogs());
 }

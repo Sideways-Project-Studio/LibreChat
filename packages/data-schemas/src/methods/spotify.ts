@@ -64,14 +64,20 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
   async function getSpotifyListens({
     userId,
     since,
+    before,
     limit = DEFAULT_LISTEN_LIMIT,
+    sort = 'desc',
   }: t.GetSpotifyListensParams): Promise<t.SpotifyListenWithVibe[]> {
     const safeLimit = Math.min(Math.max(Math.trunc(limit), 1), MAX_LISTEN_LIMIT);
-    const playedAt = since ? { $gte: since } : undefined;
-    const filter = playedAt ? { userId, playedAt } : { userId };
+    const playedAt = {
+      ...(since ? { $gte: since } : {}),
+      ...(before ? { $lt: before } : {}),
+    };
+    const hasDateRange = since != null || before != null;
+    const filter = hasDateRange ? { userId, playedAt } : { userId };
 
     const listens = (await mongoose.models.SpotifyListen.find(filter)
-      .sort({ playedAt: -1 })
+      .sort({ playedAt: sort === 'asc' ? 1 : -1 })
       .limit(safeLimit)
       .lean()) as t.SpotifyListenLean[];
     const spotifyTrackIds = Array.from(new Set(listens.map((listen) => listen.spotifyTrackId)));
@@ -102,11 +108,14 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
     spotifyTrackId,
     isrc,
     metrics,
+    spotifyMetrics,
+    spotifyMeta,
     tags,
     lastFm,
     summary,
     reccoEnrichedAt,
     lastFmEnrichedAt,
+    spotifyEnrichedAt,
   }: t.UpsertSpotifyVibeParams): Promise<t.SpotifyVibeLean> {
     const SpotifyVibe = mongoose.models.SpotifyVibe as Model<t.ISpotifyVibe>;
     return (await SpotifyVibe.findOneAndUpdate(
@@ -115,11 +124,14 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
         $set: {
           ...(isrc ? { isrc } : {}),
           ...(metrics ? { metrics } : {}),
+          ...(spotifyMetrics ? { spotifyMetrics } : {}),
+          ...(spotifyMeta ? { spotifyMeta } : {}),
           ...(tags ? { tags } : {}),
           ...(lastFm ? { lastFm } : {}),
           ...(summary ? { summary } : {}),
           ...(reccoEnrichedAt ? { reccoEnrichedAt } : {}),
           ...(lastFmEnrichedAt ? { lastFmEnrichedAt } : {}),
+          ...(spotifyEnrichedAt ? { spotifyEnrichedAt } : {}),
         },
         $setOnInsert: { userId, spotifyTrackId },
       },
@@ -157,6 +169,8 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
     fetched = 0,
     reccoStats,
     lastFmStats,
+    spotifyStats,
+    spotifyNote,
     bothMatched,
     error,
   }: t.CreateSpotifySyncLogParams): Promise<t.SpotifySyncLogLean> {
@@ -170,6 +184,8 @@ export function createSpotifyMethods(mongoose: typeof import('mongoose')): {
       fetched,
       reccoStats,
       lastFmStats,
+      spotifyStats,
+      spotifyNote,
       bothMatched,
       error: error?.slice(0, 500),
       syncedAt: new Date(),

@@ -50,9 +50,20 @@ export interface SpotifyLastFmInfo {
   wikiSummary?: string;
 }
 
+export interface SpotifyTrackMeta {
+  popularity?: number;
+  isrc?: string;
+  discNumber?: number;
+  trackNumber?: number;
+  albumReleaseDate?: string;
+  availableMarkets?: number;
+}
+
 export interface SpotifyVibe {
   isrc?: string;
   metrics?: SpotifyVibeMetrics;
+  spotifyMetrics?: SpotifyVibeMetrics;
+  spotifyMeta?: SpotifyTrackMeta;
   tags?: Array<{ name: string; count: number }>;
   lastFm?: SpotifyLastFmInfo;
   summary?: {
@@ -88,6 +99,16 @@ export interface SpotifyListensResponse {
   hours: number;
 }
 
+export interface SpotifyAnalysisRequest {
+  start: string;
+  end: string;
+}
+
+export interface SpotifyAnalysisResponse extends SpotifyAnalysisRequest {
+  listens: SpotifyListen[];
+  limited: boolean;
+}
+
 export interface SpotifySyncLog {
   _id: string;
   source: 'manual' | 'scheduled';
@@ -97,6 +118,8 @@ export interface SpotifySyncLog {
   fetched: number;
   reccoStats?: SpotifyProviderStats;
   lastFmStats?: SpotifyProviderStats;
+  spotifyStats?: SpotifyProviderStats;
+  spotifyNote?: string;
   bothMatched?: number;
   error?: string;
   syncedAt: string;

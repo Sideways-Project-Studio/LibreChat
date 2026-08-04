@@ -21,6 +21,7 @@ export const useSpotifyDisconnectMutation = () => {
       onSuccess: () => {
         queryClient.invalidateQueries([QueryKeys.spotifyStatus]);
         queryClient.removeQueries([QueryKeys.spotifyListens]);
+        queryClient.removeQueries([QueryKeys.spotifyAnalysis]);
       },
     },
   );
@@ -35,6 +36,7 @@ export const useSpotifyImportMutation = () => {
     {
       onSuccess: () => {
         queryClient.invalidateQueries([QueryKeys.spotifyListens]);
+        queryClient.invalidateQueries([QueryKeys.spotifyAnalysis]);
         queryClient.invalidateQueries([QueryKeys.spotifySyncLogs]);
       },
     },

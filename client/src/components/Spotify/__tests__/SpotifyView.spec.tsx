@@ -4,6 +4,7 @@ import SpotifyView from '../SpotifyView';
 
 const mockStatusQuery = jest.fn();
 const mockListensQuery = jest.fn();
+const mockAnalysisQuery = jest.fn();
 const mockSyncLogsQuery = jest.fn();
 const mockMutation = {
   isLoading: false,
@@ -27,6 +28,7 @@ jest.mock('~/hooks', () => ({
 jest.mock('~/data-provider', () => ({
   useSpotifyStatusQuery: () => mockStatusQuery(),
   useSpotifyListensQuery: () => mockListensQuery(),
+  useSpotifyAnalysisQuery: () => mockAnalysisQuery(),
   useSpotifySyncLogsQuery: () => mockSyncLogsQuery(),
   useSpotifyConnectMutation: () => mockMutation,
   useSpotifyDisconnectMutation: () => mockMutation,
@@ -40,6 +42,16 @@ describe('SpotifyView', () => {
       isLoading: false,
       isError: false,
       data: { listens: [], hours: 24 },
+    });
+    mockAnalysisQuery.mockReturnValue({
+      isLoading: false,
+      isError: false,
+      data: {
+        listens: [],
+        start: '2026-08-03T00:00:00.000Z',
+        end: '2026-08-04T00:00:00.000Z',
+        limited: false,
+      },
     });
     mockSyncLogsQuery.mockReturnValue({
       isLoading: false,
@@ -86,7 +98,9 @@ describe('SpotifyView', () => {
     render(<SpotifyView />);
 
     expect(screen.getByLabelText('com_spotify_hours_label')).toHaveValue(24);
+    expect(screen.getByLabelText('com_spotify_analysis_date')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'com_spotify_import' })).toBeInTheDocument();
+    expect(screen.getByText('com_spotify_analysis_empty')).toBeInTheDocument();
     expect(screen.getByText('com_spotify_empty')).toBeInTheDocument();
   });
 

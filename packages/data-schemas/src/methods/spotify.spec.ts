@@ -120,6 +120,33 @@ describe('Spotify methods', () => {
     });
   });
 
+  test('filters an exclusive date range and returns listens oldest first', async () => {
+    const rangeEnd = new Date('2026-08-03T09:00:00.000Z');
+    await tenantStorage.run({ tenantId: 'tenant-a', userId: userId.toString() }, async () => {
+      await methods.upsertSpotifyListens({
+        userId,
+        listens: [
+          createListen('before-range', new Date('2026-08-03T07:59:59.000Z')),
+          createListen('range-first', firstPlayedAt),
+          createListen('range-second', new Date('2026-08-03T08:30:00.000Z')),
+          createListen('at-exclusive-end', rangeEnd),
+        ],
+      });
+      const stored = await methods.getSpotifyListens({
+        userId,
+        since: firstPlayedAt,
+        before: rangeEnd,
+        sort: 'asc',
+        limit: 500,
+      });
+
+      expect(stored.map((listen) => listen.spotifyTrackId)).toEqual([
+        'range-first',
+        'range-second',
+      ]);
+    });
+  });
+
   test('attaches cached vibe data to listens', async () => {
     await tenantStorage.run({ tenantId: 'tenant-a', userId: userId.toString() }, async () => {
       await methods.upsertSpotifyListens({

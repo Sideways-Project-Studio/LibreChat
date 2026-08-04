@@ -35,6 +35,8 @@ const spotifySyncSchema: Schema<ISpotifySyncLog> = new Schema<ISpotifySyncLog>({
   fetched: { type: Number, required: true, default: 0 },
   reccoStats: providerStatsSchema,
   lastFmStats: providerStatsSchema,
+  spotifyStats: providerStatsSchema,
+  spotifyNote: String,
   bothMatched: Number,
   error: String,
   syncedAt: { type: Date, required: true, default: Date.now },

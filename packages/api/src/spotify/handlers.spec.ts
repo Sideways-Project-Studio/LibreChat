@@ -75,4 +75,54 @@ describe('Spotify handlers', () => {
     expect(status).toHaveBeenCalledWith(200);
     expect(json).toHaveBeenCalledWith({ configured: false, connected: false });
   });
+
+  test('loads a selected local day in ascending timestamp order', async () => {
+    const deps = createDependencies();
+    (deps.getSpotifyListens as jest.Mock).mockResolvedValue([]);
+    const handlers = createSpotifyHandlers(deps);
+    const request = {
+      query: {
+        start: '2026-08-02T14:00:00.000Z',
+        end: '2026-08-03T14:00:00.000Z',
+      },
+      user: { id: '507f1f77bcf86cd799439011' },
+    } as unknown as Request & { user: { id: string } };
+    const { response, status, json } = createResponse();
+
+    await handlers.analyzeListens(request, response);
+
+    expect(deps.getSpotifyListens).toHaveBeenCalledWith({
+      userId: '507f1f77bcf86cd799439011',
+      since: new Date('2026-08-02T14:00:00.000Z'),
+      before: new Date('2026-08-03T14:00:00.000Z'),
+      limit: 500,
+      sort: 'asc',
+    });
+    expect(status).toHaveBeenCalledWith(200);
+    expect(json).toHaveBeenCalledWith({
+      listens: [],
+      start: '2026-08-02T14:00:00.000Z',
+      end: '2026-08-03T14:00:00.000Z',
+      limited: false,
+    });
+  });
+
+  test.each([
+    [{ start: 'not-a-date', end: '2026-08-03T14:00:00.000Z' }],
+    [{ start: '2026-08-03T14:00:00.000Z', end: '2026-08-02T14:00:00.000Z' }],
+    [{ start: '2026-08-01T00:00:00.000Z', end: '2026-08-03T00:00:00.000Z' }],
+  ])('rejects an invalid analysis range', async (query) => {
+    const deps = createDependencies();
+    const handlers = createSpotifyHandlers(deps);
+    const request = {
+      query,
+      user: { id: '507f1f77bcf86cd799439011' },
+    } as unknown as Request & { user: { id: string } };
+    const { response, status } = createResponse();
+
+    await handlers.analyzeListens(request, response);
+
+    expect(status).toHaveBeenCalledWith(400);
+    expect(deps.getSpotifyListens).not.toHaveBeenCalled();
+  });
 });

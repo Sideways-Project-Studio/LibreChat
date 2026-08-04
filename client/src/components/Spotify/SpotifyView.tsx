@@ -1,15 +1,17 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Music2, History, ExternalLink, RefreshCw, Unplug } from 'lucide-react';
 import { useMediaQuery, useToastContext } from '@librechat/client';
 import type { SpotifyListen, SpotifySyncLog } from 'librechat-data-provider';
 import {
   useSpotifyStatusQuery,
   useSpotifyListensQuery,
+  useSpotifyAnalysisQuery,
   useSpotifySyncLogsQuery,
   useSpotifyImportMutation,
   useSpotifyConnectMutation,
   useSpotifyDisconnectMutation,
 } from '~/data-provider';
+import ListeningAnalysisChart from './ListeningAnalysisChart';
 import OpenSidebar from '~/components/Chat/Menus/OpenSidebar';
 import { useLocalize } from '~/hooks';
 
@@ -17,14 +19,34 @@ const DEFAULT_HOURS = 24;
 const MIN_HOURS = 1;
 const MAX_HOURS = 168;
 
+function formatDateInput(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function getLocalDayRange(dateValue: string): { start: string; end: string } {
+  const [year, month, day] = dateValue.split('-').map(Number);
+  const start = new Date(year, month - 1, day);
+  const end = new Date(year, month - 1, day + 1);
+  return { start: start.toISOString(), end: end.toISOString() };
+}
+
 export default function SpotifyView() {
   const localize = useLocalize();
   const { showToast } = useToastContext();
   const [hours, setHours] = useState(DEFAULT_HOURS);
+  const [selectedDate, setSelectedDate] = useState(() => formatDateInput(new Date()));
+  const analysisRange = useMemo(() => getLocalDayRange(selectedDate), [selectedDate]);
   const popupRef = useRef<Window | null>(null);
   const popupTimerRef = useRef<number | null>(null);
   const statusQuery = useSpotifyStatusQuery();
   const listensQuery = useSpotifyListensQuery(hours, statusQuery.data?.connected === true);
+  const analysisQuery = useSpotifyAnalysisQuery(
+    analysisRange,
+    statusQuery.data?.connected === true,
+  );
   const syncLogsQuery = useSpotifySyncLogsQuery(statusQuery.data?.connected === true);
   const connectMutation = useSpotifyConnectMutation();
   const disconnectMutation = useSpotifyDisconnectMutation();
@@ -200,6 +222,67 @@ export default function SpotifyView() {
             </section>
 
             <section
+              aria-labelledby="spotify-analysis-heading"
+              className="rounded-2xl border border-border-light bg-surface-primary p-5"
+            >
+              <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+                <div>
+                  <h2
+                    id="spotify-analysis-heading"
+                    className="text-lg font-medium text-text-primary"
+                  >
+                    {localize('com_spotify_analysis_heading')}
+                  </h2>
+                  <p className="mt-1 text-sm text-text-secondary">
+                    {localize('com_spotify_analysis_description')}
+                  </p>
+                </div>
+                <div className="shrink-0">
+                  <label
+                    htmlFor="spotify-analysis-date"
+                    className="block text-xs font-medium text-text-primary"
+                  >
+                    {localize('com_spotify_analysis_date')}
+                  </label>
+                  <input
+                    id="spotify-analysis-date"
+                    type="date"
+                    max={formatDateInput(new Date())}
+                    value={selectedDate}
+                    onChange={(event) => {
+                      if (event.target.value) {
+                        setSelectedDate(event.target.value);
+                      }
+                    }}
+                    className="mt-1 rounded-lg border border-border-medium bg-surface-secondary px-3 py-2 text-sm text-text-primary"
+                  />
+                </div>
+              </div>
+
+              {analysisQuery.isLoading && (
+                <p className="text-sm text-text-secondary">{localize('com_ui_loading')}</p>
+              )}
+              {analysisQuery.isError && (
+                <p className="text-sm text-red-600 dark:text-red-400">
+                  {localize('com_spotify_analysis_error')}
+                </p>
+              )}
+              {analysisQuery.data?.listens.length === 0 && (
+                <p className="rounded-xl border border-border-medium bg-surface-secondary p-5 text-sm text-text-secondary">
+                  {localize('com_spotify_analysis_empty')}
+                </p>
+              )}
+              {analysisQuery.data && analysisQuery.data.listens.length > 0 && (
+                <ListeningAnalysisChart
+                  listens={analysisQuery.data.listens}
+                  start={analysisQuery.data.start}
+                  end={analysisQuery.data.end}
+                  limited={analysisQuery.data.limited}
+                />
+              )}
+            </section>
+
+            <section
               aria-labelledby="spotify-sync-history-heading"
               className="rounded-2xl border border-border-light bg-surface-primary p-5"
             >
@@ -333,10 +416,6 @@ function formatKey(key: number, mode: number): string {
   return `${note} ${mode === 1 ? 'Major' : 'Minor'}`;
 }
 
-function formatCount(value: number): string {
-  return new Intl.NumberFormat(undefined, { notation: 'compact' }).format(value);
-}
-
 function ListenRow({ listen }: { listen: SpotifyListen }) {
   const localize = useLocalize();
   const playedAt = new Intl.DateTimeFormat(undefined, {
@@ -435,14 +514,14 @@ function ListenRow({ listen }: { listen: SpotifyListen }) {
                   {lastFm?.listeners != null && (
                     <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-purple-700 dark:text-purple-300">
                       {localize('com_spotify_lastfm_listeners', {
-                        count: formatCount(lastFm.listeners),
+                        count: lastFm.listeners,
                       })}
                     </span>
                   )}
                   {lastFm?.playcount != null && (
                     <span className="rounded-full bg-purple-500/10 px-2 py-0.5 text-purple-700 dark:text-purple-300">
                       {localize('com_spotify_lastfm_plays', {
-                        count: formatCount(lastFm.playcount),
+                        count: lastFm.playcount,
                       })}
                     </span>
                   )}

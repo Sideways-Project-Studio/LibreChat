@@ -137,6 +137,22 @@ function mergeTags(primary: SpotifyVibeTag[], secondary: SpotifyVibeTag[]): Spot
     .slice(0, MAX_TAGS);
 }
 
+function toVibeMetrics(feature: SpotifyVibeMetrics): SpotifyVibeMetrics {
+  return {
+    acousticness: feature.acousticness,
+    danceability: feature.danceability,
+    energy: feature.energy,
+    instrumentalness: feature.instrumentalness,
+    key: feature.key,
+    liveness: feature.liveness,
+    loudness: feature.loudness,
+    mode: feature.mode,
+    speechiness: feature.speechiness,
+    tempo: feature.tempo,
+    valence: feature.valence,
+  };
+}
+
 async function enrichFromRecco(
   deps: SpotifyVibeDependencies,
   userId: string,
@@ -162,19 +178,7 @@ async function enrichFromRecco(
       if (!spotifyTrackId) {
         continue;
       }
-      const metrics: SpotifyVibeMetrics = {
-        acousticness: feature.acousticness,
-        danceability: feature.danceability,
-        energy: feature.energy,
-        instrumentalness: feature.instrumentalness,
-        key: feature.key,
-        liveness: feature.liveness,
-        loudness: feature.loudness,
-        mode: feature.mode,
-        speechiness: feature.speechiness,
-        tempo: feature.tempo,
-        valence: feature.valence,
-      };
+      const metrics = toVibeMetrics(feature);
       await deps.upsertSpotifyVibe({
         userId,
         spotifyTrackId,
@@ -333,6 +337,7 @@ export async function enrichSpotifyVibes(
     const vibe = existingByTrackId.get(track.spotifyTrackId);
     return !vibe?.lastFm;
   });
+
   const recco = await enrichFromRecco(deps, userId, reccoTracks);
   const lastFm = await enrichFromLastFm(deps, userId, lastFmTracks);
   const bothMatched = Array.from(recco.matchedIds).reduce(

@@ -24,6 +24,8 @@ import { setOAuthCsrfCookie, validateOAuthCsrf, validateOAuthSession } from '~/o
 const DEFAULT_HOURS = 24;
 const MIN_HOURS = 1;
 const MAX_HOURS = 168;
+const ANALYSIS_LISTEN_LIMIT = 500;
+const MAX_ANALYSIS_RANGE_MS = 25 * 60 * 60 * 1000;
 const OAUTH_COOKIE_PATH = '/api/spotify';
 const OAUTH_AUDIENCE = 'librechat-spotify';
 
@@ -67,6 +69,27 @@ function parseHours(value: unknown, fallback = DEFAULT_HOURS): number | null {
     return null;
   }
   return hours;
+}
+
+function parseAnalysisRange(
+  startValue: unknown,
+  endValue: unknown,
+): { start: Date; end: Date } | null {
+  if (typeof startValue !== 'string' || typeof endValue !== 'string') {
+    return null;
+  }
+  const start = new Date(startValue);
+  const end = new Date(endValue);
+  const duration = end.getTime() - start.getTime();
+  if (
+    Number.isNaN(start.getTime()) ||
+    Number.isNaN(end.getTime()) ||
+    duration <= 0 ||
+    duration > MAX_ANALYSIS_RANGE_MS
+  ) {
+    return null;
+  }
+  return { start, end };
 }
 
 function getJwtSecret(): string {
@@ -123,6 +146,7 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
   disconnect: (req: AuthenticatedRequest, res: Response) => Promise<void>;
   importListens: (req: AuthenticatedRequest, res: Response) => Promise<Response | undefined>;
   listListens: (req: AuthenticatedRequest, res: Response) => Promise<Response | undefined>;
+  analyzeListens: (req: AuthenticatedRequest, res: Response) => Promise<Response | undefined>;
   listSyncLogs: (req: AuthenticatedRequest, res: Response) => Promise<void>;
 } {
   const tokenDeps: SpotifyTokenDependencies = deps;
@@ -258,7 +282,7 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
       const listens = await deps.getSpotifyListens({
         userId: getUserId(req),
         since,
-        limit: 500,
+        limit: 50,
       });
       res.status(200).json({ listens, hours });
     } catch (error) {
@@ -267,11 +291,42 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
     }
   }
 
+  async function analyzeListens(
+    req: AuthenticatedRequest,
+    res: Response,
+  ): Promise<Response | undefined> {
+    const range = parseAnalysisRange(req.query.start, req.query.end);
+    if (!range) {
+      return res.status(400).json({
+        error: 'Start and end must be valid ISO timestamps spanning no more than one local day',
+      });
+    }
+
+    try {
+      const listens = await deps.getSpotifyListens({
+        userId: getUserId(req),
+        since: range.start,
+        before: range.end,
+        limit: ANALYSIS_LISTEN_LIMIT,
+        sort: 'asc',
+      });
+      res.status(200).json({
+        listens,
+        start: range.start.toISOString(),
+        end: range.end.toISOString(),
+        limited: listens.length === ANALYSIS_LISTEN_LIMIT,
+      });
+    } catch (error) {
+      logger.error('[Spotify] Failed to analyze listens', error);
+      res.status(500).json({ error: 'Failed to load Spotify listening analysis' });
+    }
+  }
+
   async function listSyncLogs(req: AuthenticatedRequest, res: Response): Promise<void> {
     try {
       const logs = await deps.getSpotifySyncLogs({
         userId: getUserId(req),
-        limit: 20,
+        limit: 3,
       });
       res.status(200).json({ logs });
     } catch (error) {
@@ -287,6 +342,7 @@ export function createSpotifyHandlers(deps: SpotifyHandlerDependencies): {
     disconnect,
     importListens,
     listListens,
+    analyzeListens,
     listSyncLogs,
   };
 }
