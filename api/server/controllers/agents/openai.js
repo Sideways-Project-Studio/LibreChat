@@ -846,7 +846,7 @@ const OpenAIChatCompletionController = async (req, res) => {
         aggregator.toolCalls,
         usage,
       );
-      res.json(response);
+      res.json({ ...response, conversation_id: conversationId });
       logger.debug(
         `[OpenAI API] Response ${responseId} completed in ${duration}ms (non-streaming)`,
       );
